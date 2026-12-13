@@ -1,0 +1,30 @@
+{
+  "name": "last-light-salvage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Original top-down salvage and extraction browser game for CrazyGames",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build && node scripts/build-manifest.mjs",
+    "build:basic": "VITE_BUILD_FLAVOR=crazygames-basic npm run build",
+    "build:full": "VITE_BUILD_FLAVOR=crazygames-full npm run build",
+    "build:qa": "VITE_BUILD_FLAVOR=qa npm run build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:browser": "node scripts/browser-setup.mjs && playwright test",
+    "package": "node scripts/package.mjs",
+    "format": "prettier --write src tests scripts *.ts *.json",
+    "test:package": "node scripts/package-smoke.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@sparticuz/chromium": "141.0.0",
+    "@types/node": "22.13.4",
+    "typescript": "5.7.3",
+    "vite": "6.4.6",
+    "vitest": "4.1.12",
+    "prettier": "3.6.2"
+  }
+}

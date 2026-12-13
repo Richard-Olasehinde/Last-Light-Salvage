@@ -1,0 +1,14 @@
+node_modules/
+dist/
+release/
+coverage/
+playwright-report/
+test-results/
+*.log
+.env
+.env.*
+!.env.example
+source-assets/*
+!source-assets/README.md
+assets/*
+!assets/.gitkeep
