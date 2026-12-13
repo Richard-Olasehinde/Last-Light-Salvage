@@ -84,9 +84,24 @@ button:active:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   padding: 0 38px;
-  border-bottom: 1px solid #21313a;
-  background: #0d151b;
+  background: transparent;
+  border-bottom: none;
   gap: 20px;
+}
+/* On Home the brand row sits directly on the keyart; during a run there is
+   no bar at all — the mission strip is the only top row. */
+.shell:has(.home) {
+  position: relative;
+}
+.shell:has(.home) .topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+}
+.shell:has(.game-layout) .topbar {
+  display: none;
 }
 .brand {
   display: flex;
@@ -220,6 +235,7 @@ button:active:not(:disabled) {
   min-height: 100%;
   position: relative;
   overflow: hidden;
+  padding-top: 64px;
   display: grid;
   grid-template-columns: 0.95fr 1.05fr;
   gap: 64px;
@@ -266,9 +282,10 @@ button:active:not(:disabled) {
   margin: 0 0 18px;
 }
 .mission-card {
-  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
-  border: none;
-  padding: 22px 30px;
+  background: none;
+  border: 28px solid transparent;
+  border-image: url(../../assets/ui/panel-teal.png) 28 fill / 28px;
+  padding: 10px 16px 12px;
   max-width: 470px;
   position: relative;
 }
@@ -336,7 +353,7 @@ button:active:not(:disabled) {
 }
 .button {
   min-height: 44px;
-  padding: 0 17px;
+  padding: 0 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -356,7 +373,7 @@ button:active:not(:disabled) {
   border: 20px solid transparent;
   border-image: url(../../assets/ui/frame-teal.png) 56 fill / 20px;
   min-height: 62px;
-  padding: 0 16px;
+  padding: 0 22px;
   letter-spacing: 0.4px;
   animation: cta-pulse 2.4s ease-in-out infinite;
 }
@@ -550,7 +567,7 @@ kbd {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  border-bottom: 1px solid #263740;
+  border-bottom: none;
 }
 .mission-strip h2 {
   font-size: 16px;
@@ -598,17 +615,20 @@ kbd {
   left: 14px;
   right: 14px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
+  row-gap: 10px;
   pointer-events: none;
 }
 .objective-hud,
 .status-hud {
-  border: none;
-  padding: 16px 20px;
+  padding: 8px 14px 10px;
 }
 .objective-hud {
-  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
+  background: none;
+  border: 22px solid transparent;
+  border-image: url(../../assets/ui/panel-teal.png) 22 fill / 22px;
   max-width: 340px;
   display: flex;
   flex-direction: column;
@@ -625,10 +645,13 @@ kbd {
   color: var(--amber);
 }
 .status-hud {
-  background: url(../../assets/ui/panel-amber.png) no-repeat center / 100% 100%;
+  background: none;
+  border: 22px solid transparent;
+  border-image: url(../../assets/ui/panel-amber.png) 22 fill / 22px;
   display: flex;
   gap: 16px;
   align-items: center;
+  flex-shrink: 0;
 }
 .status-hud div {
   display: flex;
@@ -637,10 +660,10 @@ kbd {
 }
 .status-hud span {
   font:
-    600 8px ui-monospace,
+    600 9px ui-monospace,
     monospace;
-  color: #78949e;
-  letter-spacing: 1px;
+  color: #8fb0ba;
+  letter-spacing: 0.5px;
 }
 .status-hud strong {
   font:
@@ -912,9 +935,10 @@ kbd {
   grid-template-columns: 60px 1fr auto;
   gap: 18px;
   align-items: center;
-  border: none;
-  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
-  padding: 24px 30px;
+  background: none;
+  border: 28px solid transparent;
+  border-image: url(../../assets/ui/panel-teal.png) 28 fill / 28px;
+  padding: 12px 20px;
 }
 .operation-card.locked {
   background: #111e26;
@@ -1028,9 +1052,10 @@ kbd {
   gap: 12px;
 }
 .gear-card {
-  border: none;
-  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
-  padding: 22px 24px;
+  background: none;
+  border: 26px solid transparent;
+  border-image: url(../../assets/ui/panel-teal.png) 26 fill / 26px;
+  padding: 12px 16px;
   min-width: 0;
 }
 .gear-top {
@@ -1099,9 +1124,10 @@ kbd {
   margin-top: 24px;
 }
 .receipt {
-  border: none;
-  background: url(../../assets/ui/panel-amber.png) no-repeat center / 100% 100%;
-  padding: 30px 34px;
+  background: none;
+  border: 30px solid transparent;
+  border-image: url(../../assets/ui/panel-amber.png) 30 fill / 30px;
+  padding: 14px 22px;
 }
 .card-title {
   display: flex;
@@ -1238,9 +1264,10 @@ kbd {
   width: min(520px, 100%);
   max-height: 100%;
   overflow: auto;
-  background: url(../../assets/ui/panel-amber.png) no-repeat center / 100% 100%;
-  border: none;
-  padding: 38px 42px;
+  background: none;
+  border: 30px solid transparent;
+  border-image: url(../../assets/ui/panel-amber.png) 30 fill / 30px;
+  padding: 20px 28px;
   box-shadow: 0 20px 80px #0008;
 }
 .modal h2 {
@@ -1674,9 +1701,10 @@ kbd {
   box-shadow: 0 14px 44px #000a;
 }
 .coach {
-  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
-  border: none;
-  padding: 24px 28px;
+  background: none;
+  border: 26px solid transparent;
+  border-image: url(../../assets/ui/panel-teal.png) 26 fill / 26px;
+  padding: 10px 16px 12px;
   max-width: 430px;
   margin: 10px 0 2px;
   display: flex;
@@ -1734,9 +1762,10 @@ kbd {
   align-self: flex-start;
 }
 .hint.tour-card {
-  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
-  border: none;
-  padding: 24px 28px;
+  background: none;
+  border: 26px solid transparent;
+  border-image: url(../../assets/ui/panel-teal.png) 26 fill / 26px;
+  padding: 10px 16px 12px;
   max-width: 460px;
 }
 .hint.tour-card .tour-lines {

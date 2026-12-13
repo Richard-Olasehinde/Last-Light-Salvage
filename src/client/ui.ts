@@ -81,9 +81,9 @@ export function home(save: SaveDocument): string {
   ]);
   return `<section class="home"><div class="home-copy"><div class="eyebrow"><i></i> CITY RECOVERY</div><h1>LAST LIGHT<br><span>SALVAGE.</span></h1>${homeCoach}<div class="mission-card"><div class="mission-card-top"><span>${esc(districtById[op.district].name.toUpperCase())} <b>/</b> OPERATION ${op.id.slice(-2)}</span>${eng ? `<span class="tag">${op.implemented ? "PLAYABLE" : "PLANNED"}</span>` : ""}</div><h2>${esc(op.name)} <span>${op.id}</span></h2><p>${esc(op.objective)}</p><div class="mission-meta"><span>01–02 CELLS</span><span>WREN / STARTER RIG</span><span>${op.baseScrap}+ SCRAP</span></div></div><div class="home-actions">${button(
     mapIsPrimary ? "map" : "start",
-    `${label} <span>↗</span>`,
+    `${label}`,
     "button primary",
-  )}${mapIsPrimary ? "" : button("map", `District map <span>↗</span>`, "button secondary")}${button("workshop", `Workshop <span>↗</span>`, "button secondary")}</div><div class="home-controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> DRIVE</span><span><kbd>E</kbd> HOOK / EXTRACT</span><span><kbd>SPACE</kbd> DASH</span></div></div><div class="home-visual"><div class="visual-heading"><span><i></i> THE WREN</span><span>BALANCED FRAME</span></div><div class="rig-showcase"><div class="rig-showcase-art" role="img" aria-label="Wren salvage rig, top-down view"></div></div><div class="rig-stats"><div><span>HULL</span><strong>100</strong></div><div><span>SPEED</span><strong>6.4 M/S</strong></div><div><span>TOW</span><strong>2 CELLS</strong></div></div><div class="decision"><div><span class="eyebrow">THE CARGO DECISION</span><h3>More power. Less room.</h3><p>One cell fits the tight gap. Two wake more tools, but your turns widen.</p></div><div class="decision-values"><div><strong>01</strong><span>CELL · LIGHT AND QUICK</span></div><div><strong>02</strong><span>CELLS · POWERED AND WIDE</span></div></div></div></div></section>`;
+  )}${mapIsPrimary ? "" : button("map", `District map`, "button secondary")}${button("workshop", `Workshop`, "button secondary")}</div><div class="home-controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> DRIVE</span><span><kbd>E</kbd> HOOK / EXTRACT</span><span><kbd>SPACE</kbd> DASH</span></div></div><div class="home-visual"><div class="visual-heading"><span><i></i> THE WREN</span><span>BALANCED FRAME</span></div><div class="rig-showcase"><div class="rig-showcase-art" role="img" aria-label="Wren salvage rig, top-down view"></div></div><div class="rig-stats"><div><span>HULL</span><strong>100</strong></div><div><span>SPEED</span><strong>6.4 M/S</strong></div><div><span>TOW</span><strong>2 CELLS</strong></div></div><div class="decision"><div><span class="eyebrow">THE CARGO DECISION</span><h3>More power. Less room.</h3><p>One cell fits the tight gap. Two wake more tools, but your turns widen.</p></div><div class="decision-values"><div><strong>01</strong><span>CELL · LIGHT AND QUICK</span></div><div><strong>02</strong><span>CELLS · POWERED AND WIDE</span></div></div></div></div></section>`;
 }
 export function active(run: RunState, save: SaveDocument): string {
   const op = operationById[run.operationId];
@@ -105,7 +105,7 @@ export function active(run: RunState, save: SaveDocument): string {
   }</span></div><button class="button primary small" data-action="dismiss-tour">Got it</button></div>`;
   return `<section class="game-layout"><div class="mission-strip"><div><span class="eyebrow">${op.id} / ${esc(districtById[op.district].name.toUpperCase())}</span><h2>${esc(op.name)}</h2></div><div class="mission-strip-right"><span class="live-dot"></span><span>RUNNING</span>${button("pause", "Pause <kbd>P</kbd>", "button small")}</div></div><div class="arena-layout"><div class="arena-wrap"><canvas id="arena-canvas" tabindex="0" aria-label="Playable top-down engineering arena. WASD to move, E to hook or extract, Q to drop, Space to dash."></canvas><div id="stick" class="stick" hidden><div id="stick-knob" class="stick-knob"></div></div><div class="hud-top"><div class="objective-hud"><span class="eyebrow">OBJECTIVE</span><strong id="objective-text">${esc(
     run.objective.text,
-  )}</strong><span id="objective-progress"></span></div><div class="status-hud"><div><span>HULL</span><strong id="hp-value">${run.rig.hp} / ${run.rig.maxHp}</strong></div><div><span>CARGO</span><strong id="cargo-value">0 / 2</strong></div><div><span>POWER</span><strong id="power-value">0 / 5</strong></div></div></div><div class="hud-bottom">${tourCard}<div class="hint" id="hint"><span class="hint-index" id="hint-index">01</span><div><strong id="hint-title">Drive the rig</strong><span id="hint-text">WASD or arrows. The tool fires automatically.</span></div><button data-action="dismiss-hint" aria-label="Dismiss tutorial hint">×</button></div><div class="action-bar"><button id="dash-btn" class="action" data-action="dash"><span>↗</span><strong>Dash</strong><small>SPACE</small></button><button id="hook-btn" class="action primary-action" data-action="interact"><span>+</span><strong>Hook</strong><small>E</small></button><button id="drop-btn" class="action" data-action="drop"><span>−</span><strong>Drop rear</strong><small>Q / HOLD</small></button></div></div></div><aside class="field-panel"><div class="panel-block"><span class="eyebrow">01 / POWER</span><h3>Power is a choice.</h3><p>Each cell gives 2 power. A needs 2. B needs 3.</p><div class="device-row"><span>A / ${esc(devName("A"))}</span><strong id="device-a">OFFLINE</strong></div><div class="device-row"><span>B / ${esc(devName("B"))}</span><strong id="device-b">OFFLINE</strong></div><div class="priority"><span>PRIORITY</span><strong>${
+  )}</strong><span id="objective-progress"></span></div><div class="status-hud"><div><span>HULL</span><strong id="hp-value">${run.rig.hp} / ${run.rig.maxHp}</strong></div><div><span>CARGO</span><strong id="cargo-value">0 / 2</strong></div><div><span>POWER</span><strong id="power-value">0 / 5</strong></div></div></div><div class="hud-bottom">${tourCard}<div class="hint" id="hint"><span class="hint-index" id="hint-index">01</span><div><strong id="hint-title">Drive the rig</strong><span id="hint-text">WASD or arrows. The tool fires automatically.</span></div><button data-action="dismiss-hint" aria-label="Dismiss tutorial hint">×</button></div><div class="action-bar"><button id="dash-btn" class="action" data-action="dash"><strong>Dash</strong><small>SPACE</small></button><button id="hook-btn" class="action primary-action" data-action="interact"><span>+</span><strong>Hook</strong><small>E</small></button><button id="drop-btn" class="action" data-action="drop"><span>−</span><strong>Drop rear</strong><small>Q / HOLD</small></button></div></div></div><aside class="field-panel"><div class="panel-block"><span class="eyebrow">01 / POWER</span><h3>Power is a choice.</h3><p>Each cell gives 2 power. A needs 2. B needs 3.</p><div class="device-row"><span>A / ${esc(devName("A"))}</span><strong id="device-a">OFFLINE</strong></div><div class="device-row"><span>B / ${esc(devName("B"))}</span><strong id="device-b">OFFLINE</strong></div><div class="priority"><span>PRIORITY</span><strong>${
     run.loadout.priority === "A-first" ? "A first" : "B first"
   }</strong></div>${
     run.trainingLoans ? `<p class="muted">Loan gear for LL01 only.</p>` : ""
@@ -184,14 +184,14 @@ export function results(
     next ? `${next.id} / ${esc(next.name)}` : "Campaign complete"
   }</h3><p>${next ? esc(next.objective) : "The network is restored."}</p></div><div class="result-actions">${button(
     "workshop",
-    `Workshop <span>↗</span>`,
+    `Workshop`,
     "button secondary",
   )}${
     reward
       ? ""
       : next?.implemented || receipt.operationId === "LL05"
-        ? button("continue", `${nextLabel} <span>↗</span>`, "button primary")
-        : button("map", `District map <span>↗</span>`, "button primary")
+        ? button("continue", `${nextLabel}`, "button primary")
+        : button("map", `District map`, "button primary")
   }</div></div></section>`;
 }
 export function failure(reason: string, cargo: number): string {
@@ -201,7 +201,7 @@ export function failure(reason: string, cargo: number): string {
       : "Keep moving, use Dash across a warning lane, and let the Riveter fire automatically."
   }</p><p class="muted">Field cargo and unbanked components are lost. Kept chassis and unlocked gear survive.</p><div class="result-actions">${button(
     "retry",
-    "Retry operation <span>↗</span>",
+    "Retry operation",
     "button primary",
   )}${button("home", "Return home", "button secondary")}</div></article></section>`;
 }
@@ -243,7 +243,7 @@ export function map(save: SaveDocument, selected: string): string {
         o.encounter,
       )}</small></div><div class="operation-reward"><strong>${o.baseScrap} scrap</strong><span>1 ${componentNames[o.component]}</span><small>${status}</small>${
         unlocked && o.implemented
-          ? button(`operation:${o.id}`, `Open <span>↗</span>`, "button small")
+          ? button(`operation:${o.id}`, `Open`, "button small")
           : ""
       }</div></article>`;
     })
@@ -365,7 +365,7 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
 export function pause(): string {
   return `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow">RUN PARKED</span><h2 id="modal-title">Take a breath.</h2><p>Time, cargo and warnings are frozen. Your checkpoint is kept.</p><div class="modal-actions">${button(
     "resume",
-    "Resume <span>↗</span>",
+    "Resume",
     "button primary",
   )}${button("park", "Park and return home", "button secondary")}${button(
     "abandon",

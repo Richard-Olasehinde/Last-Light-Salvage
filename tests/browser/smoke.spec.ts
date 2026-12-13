@@ -138,7 +138,10 @@ test("settings trap focus and Escape restores the opener", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#arena-canvas")).toBeVisible();
   // Park the auto-started run so settings opens over Home, as a player reaches it.
-  await page.getByRole("button", { name: "Last Light Salvage home" }).click();
+  await page.keyboard.press("p");
+  await page
+    .getByRole("button", { name: "Park and return home" })
+    .click();
   await expect(
     page.getByRole("heading", { name: "LAST LIGHT SALVAGE." }),
   ).toBeVisible();
