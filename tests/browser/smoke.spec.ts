@@ -44,9 +44,11 @@ test("Fresh profile boots into LL01; guides, pause, Workshop and results carry i
   await expect(page.locator("#objective-text")).toContainText("Hook B01", {
     timeout: 12000,
   });
-  // First-visit HUD guide explains every readout and button.
-  await expect(page.locator("#tour-card")).toBeVisible();
+  // First-visit premise card says what the game is, then the HUD guide.
+  await expect(page.locator("#premise-card")).toBeVisible();
   await capture(page, "tutorial");
+  await dismissGuide(page);
+  await expect(page.locator("#tour-card")).toBeVisible();
   await dismissGuide(page);
   await drive(page, 13, 15);
   await expect(page.locator("#hook-btn")).toBeEnabled();

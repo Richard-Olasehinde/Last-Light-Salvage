@@ -272,6 +272,13 @@ button:active:not(:disabled) {
 .home h1 span {
   text-shadow: 0 0 26px rgba(105, 227, 195, 0.35);
 }
+.home-lede {
+  max-width: 440px;
+  margin: -2px 0 18px;
+  color: #b7c9cd;
+  font-size: 14px;
+  line-height: 1.55;
+}
 .home h1 span {
   color: var(--teal);
 }

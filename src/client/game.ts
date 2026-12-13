@@ -998,13 +998,22 @@ export class Game {
     if (drop) drop.disabled = r.chain.length === 0;
     const key = this.hintKey(),
       hint = this.root.querySelector<HTMLElement>("#hint"),
-      tour = this.root.querySelector<HTMLElement>("#tour-card");
+      tour = this.root.querySelector<HTMLElement>("#tour-card"),
+      premise = this.root.querySelector<HTMLElement>("#premise-card");
+    if (premise)
+      premise.hidden = this.save.preferences.hintsDismissed.includes(
+        "tour:premise",
+      );
+    const premiseActive = !!premise && !premise.hidden;
     const tourActive =
-      !!tour && !this.save.preferences.hintsDismissed.includes("tour:hud");
+      !premiseActive &&
+      !!tour &&
+      !this.save.preferences.hintsDismissed.includes("tour:hud");
+    const guideActive = premiseActive || tourActive;
     if (tour) tour.hidden = !tourActive;
     if (hint && key) {
       hint.hidden =
-        tourActive || this.save.preferences.hintsDismissed.includes(key);
+        guideActive || this.save.preferences.hintsDismissed.includes(key);
       const hints: Record<string, [string, string, string]> = {
         "LL01:drive": [
           "01",
