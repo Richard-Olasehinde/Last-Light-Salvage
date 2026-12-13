@@ -231,7 +231,7 @@ export class Game {
       );
     else if (this.screen === "RESULTS" || this.screen === "AD_PENDING")
       content = this.failure
-        ? ui.failure(this.failureReason, this.run?.chain.length ?? 0)
+        ? ui.failure(this.failureReason, this.run?.chain.length ?? 0, this.save)
         : this.receipt
           ? ui.results(this.save, this.receipt, this.reward, this.adStatus)
           : ui.home(this.save);
@@ -1023,12 +1023,12 @@ export class Game {
         "LL01:hook": [
           "02",
           "Hook B01",
-          "Drive within 2.2 m, then press E. The first cell wakes A.",
+          "Drive within 2.2 m, then press E. The first cell powers device A.",
         ],
         "LL01:optional": [
           "03",
           "Optional B02",
-          "Two cells wake B with B-first. The wide bypass gives you room.",
+          "A second cell powers device B. The wide bypass gives you room.",
         ],
         "LL01:extract": [
           "04",

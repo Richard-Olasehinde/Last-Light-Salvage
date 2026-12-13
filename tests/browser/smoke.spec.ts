@@ -110,7 +110,9 @@ test("Fresh profile boots into LL01; guides, pause, Workshop and results carry i
   await expect(
     page.getByRole("heading", { name: "LAST LIGHT SALVAGE." }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Continue to LL02" }).click();
+  await page
+    .getByRole("button", { name: "Continue to The Side Gate" })
+    .click();
   await expect(page.getByRole("heading", { name: "The Side Gate" })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -562,7 +562,7 @@ function updateEnemies(r: RunState): void {
       if (r.activeSeconds >= e.spawnAt) {
         e.spawned = true;
         e.phase = "approach";
-        emit(r, "spawn", `${e.id} entered from a marked gate.`, {
+        emit(r, "spawn", `${e.type.charAt(0).toUpperCase()}${e.type.slice(1)} entered from a marked gate.`, {
           enemyId: e.id,
         });
       } else continue;
@@ -739,7 +739,7 @@ function updateProjectiles(r: RunState): void {
       if (e.hp <= 0) {
         e.phase = "disabled";
         r.machinesDisabled++;
-        emit(r, "enemy-disabled", `${e.id} disabled.`, { enemyId: e.id });
+        emit(r, "enemy-disabled", `${e.type.charAt(0).toUpperCase()}${e.type.slice(1)} disabled.`, { enemyId: e.id });
         updateObjective(r);
       }
     } else p.pos = next;
