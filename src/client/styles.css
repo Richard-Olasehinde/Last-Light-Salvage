@@ -252,20 +252,11 @@ button:active:not(:disabled) {
   margin: 0 0 18px;
 }
 .mission-card {
-  border: 1px solid #2b4048;
-  background: linear-gradient(115deg, #14232a, #101a21);
-  padding: 14px 18px;
+  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
+  border: none;
+  padding: 22px 30px;
   max-width: 470px;
   position: relative;
-}
-.mission-card:before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 17px;
-  height: 30px;
-  width: 3px;
-  background: var(--amber);
 }
 .mission-card-top {
   display: flex;
@@ -346,13 +337,28 @@ button:active:not(:disabled) {
   font-size: 17px;
 }
 .button.primary {
-  background: var(--teal);
-  color: #0c2420;
-  border-color: var(--teal);
+  background: linear-gradient(#111d25, #0c151b);
+  color: var(--teal);
+  border: 20px solid transparent;
+  border-image: url(../../assets/ui/frame-teal.png) 56 fill / 20px;
+  min-height: 62px;
+  padding: 0 16px;
+  letter-spacing: 0.4px;
 }
 .button.secondary {
-  background: #142129;
-  border-color: #344b53;
+  background: url(../../assets/ui/btn-rust.png) no-repeat center / 100% 100%;
+  border-color: transparent;
+  color: #101a1f;
+  text-shadow: none;
+}
+.button {
+  transition: filter 0.1s ease, transform 0.055s ease;
+}
+.button:hover {
+  filter: brightness(1.06);
+}
+.button:active {
+  transform: translateY(2px);
 }
 .button.small {
   min-height: 32px;
@@ -1642,10 +1648,9 @@ kbd {
   box-shadow: 0 14px 44px #000a;
 }
 .coach {
-  background: #101b22f2;
-  border: 1px solid #2b424c;
-  border-left: 3px solid var(--teal);
-  padding: 10px 14px;
+  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
+  border: none;
+  padding: 24px 28px;
   max-width: 430px;
   margin: 10px 0 2px;
   display: flex;
@@ -1703,9 +1708,10 @@ kbd {
   align-self: flex-start;
 }
 .hint.tour-card {
-  max-width: 430px;
-  border-left: 3px solid var(--teal);
-  align-items: flex-start;
+  background: url(../../assets/ui/panel-teal.png) no-repeat center / 100% 100%;
+  border: none;
+  padding: 24px 28px;
+  max-width: 460px;
 }
 .hint.tour-card .tour-lines {
   line-height: 1.7;
