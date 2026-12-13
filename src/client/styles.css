@@ -103,6 +103,12 @@ button:active:not(:disabled) {
 .shell:has(.game-layout) .topbar {
   display: none;
 }
+/* Home already leads with the full logotype — the tiny topbar brand
+   would only duplicate it there. It stays on other screens as the
+   logo and the return-home link. */
+.shell:has(.home) .brand {
+  display: none;
+}
 .brand {
   display: flex;
   align-items: center;
