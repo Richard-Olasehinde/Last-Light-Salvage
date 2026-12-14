@@ -37,7 +37,7 @@ describe("content and progression", () => {
     expect(first.receipt.optionalScrap).toBe(40);
     expect(first.receipt.componentCount).toBe(2);
     expect(first.receipt.trust).toBe(2);
-    expect(first.receipt.cargo).toHaveLength(3);
+    expect(first.receipt.cargo).toHaveLength(6); // LB01: 3 machines + 3 reinforcements
     expect(first.save.wallet.scrap).toBe(135);
     expect(first.save.components.bearing).toBe(2);
     expect(first.save.unlocks).toContain("LB02");

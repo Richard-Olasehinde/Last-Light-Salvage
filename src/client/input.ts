@@ -3,9 +3,12 @@ import type { Input } from "../sim/simulation";
 
 /**
  * Twin-stick style input: WASD/arrows move, the pointer aims, left click
- * (or right-half touch) fires, Space dashes, Q/F fires the gadget,
- * E interacts, P pauses. Escape is deliberately NEVER bound — the browser
- * keeps it for fullscreen exit (docs/06 pre-submission gate).
+ * fires, Space dashes, Q/F fires the gadget, E interacts, P pauses.
+ * Touch is a true twin-stick: the left half of the canvas drives a
+ * floating movement stick while the right half aims and fires — the two
+ * pointers track independently, so pulling the trigger never cancels the
+ * joystick (and vice versa). Escape is deliberately NEVER bound — the
+ * browser keeps it for fullscreen exit (docs/06 pre-submission gate).
  * All pointer holds clear on pointercancel / lostpointercapture / blur.
  */
 export class InputAdapter {
@@ -17,7 +20,8 @@ export class InputAdapter {
   private fire = false;
   private aimWorld: Vec | null = null;
   private active = false;
-  private pointer: number | null = null;
+  private movePointer: number | null = null;
+  private aimPointer: number | null = null;
   private origin: Vec = { x: 0, y: 0 };
   private stick: HTMLElement | null;
   private knob: HTMLElement | null;
@@ -34,8 +38,8 @@ export class InputAdapter {
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);
     canvas.addEventListener("pointerup", this.pointerUp);
-    canvas.addEventListener("pointercancel", this.pointerRelease);
-    canvas.addEventListener("lostpointercapture", this.pointerRelease);
+    canvas.addEventListener("pointercancel", this.pointerUp);
+    canvas.addEventListener("lostpointercapture", this.pointerUp);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   }
   setActive(active: boolean): void {
@@ -88,16 +92,24 @@ export class InputAdapter {
     const rect = this.canvas.getBoundingClientRect(),
       x = e.clientX - rect.left,
       y = e.clientY - rect.top;
-    this.pointer = e.pointerId;
-    this.canvas.setPointerCapture(e.pointerId);
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic test pointers have no capture target */
+    }
     if (e.pointerType === "mouse") {
       if (e.button === 0) {
+        this.aimPointer = e.pointerId;
         this.aimWorld = this.toWorld(x, y);
         this.fire = true;
       }
       return;
     }
     if (x < rect.width * 0.5) {
+      // Movement finger: floating stick wherever it lands.
+      if (this.movePointer !== null && this.movePointer !== e.pointerId)
+        this.hideStick();
+      this.movePointer = e.pointerId;
       this.origin = { x, y };
       if (this.stick) {
         this.stick.hidden = false;
@@ -106,6 +118,8 @@ export class InputAdapter {
       }
       this.updateStick(x, y);
     } else {
+      // Fire finger: aim where it touches, shoot while it is held.
+      this.aimPointer = e.pointerId;
       this.aimWorld = this.toWorld(x, y);
       this.fire = true;
     }
@@ -119,22 +133,24 @@ export class InputAdapter {
       this.aimWorld = this.toWorld(x, y);
       return;
     }
-    if (this.pointer !== e.pointerId) return;
-    if (this.stick && !this.stick.hidden) this.updateStick(x, y);
-    else this.aimWorld = this.toWorld(x, y);
+    if (this.movePointer === e.pointerId) this.updateStick(x, y);
+    else if (this.aimPointer === e.pointerId) this.aimWorld = this.toWorld(x, y);
   };
   private pointerUp = (e: PointerEvent): void => {
-    if (this.pointer !== e.pointerId) return;
-    this.pointerRelease();
+    if (this.movePointer === e.pointerId) {
+      this.movePointer = null;
+      this.vector = { x: 0, y: 0 };
+      this.hideStick();
+    }
+    if (this.aimPointer === e.pointerId) {
+      this.aimPointer = null;
+      this.fire = false;
+    }
   };
-  /** Clears only pointer-held state — keyboard drive survives a click release. */
-  private pointerRelease = (): void => {
-    this.pointer = null;
-    this.fire = false;
-    this.vector = { x: 0, y: 0 };
+  private hideStick(): void {
     if (this.stick) this.stick.hidden = true;
     if (this.knob) this.knob.style.transform = "translate(-50%,-50%)";
-  };
+  }
   private updateStick(x: number, y: number): void {
     const dx = x - this.origin.x,
       dy = y - this.origin.y;
@@ -180,7 +196,7 @@ export class InputAdapter {
       "arrowleft",
       "arrowright",
     ].some((key) => this.keys.has(key));
-    if (!driving && this.pointer === null) this.vector = { x: 0, y: 0 };
+    if (!driving && this.movePointer === null) this.vector = { x: 0, y: 0 };
     return input;
   }
   action(action: "dash" | "interact" | "gadget"): void {
@@ -196,9 +212,9 @@ export class InputAdapter {
     this.interact = false;
     this.gadget = false;
     this.fire = false;
-    this.pointer = null;
-    if (this.stick) this.stick.hidden = true;
-    if (this.knob) this.knob.style.transform = "translate(-50%,-50%)";
+    this.movePointer = null;
+    this.aimPointer = null;
+    this.hideStick();
   };
   destroy(): void {
     this.clear();
@@ -208,7 +224,7 @@ export class InputAdapter {
     this.canvas.removeEventListener("pointerdown", this.pointerDown);
     this.canvas.removeEventListener("pointermove", this.pointerMove);
     this.canvas.removeEventListener("pointerup", this.pointerUp);
-    this.canvas.removeEventListener("pointercancel", this.pointerRelease);
-    this.canvas.removeEventListener("lostpointercapture", this.pointerRelease);
+    this.canvas.removeEventListener("pointercancel", this.pointerUp);
+    this.canvas.removeEventListener("lostpointercapture", this.pointerUp);
   }
 }

@@ -198,10 +198,24 @@ describe("objective, extraction and defeat", () => {
     expect(r.phase).toBe("gate_ready");
     expect(inGate(r)).toBe(false);
   });
-  it("LB02 hosts four hostiles", () => {
+  it("LB02 hosts seven hostiles", () => {
     const r = run("LB02");
-    expect(r.enemies).toHaveLength(4);
-    expect(hostilesLeft(r)).toBe(4);
+    expect(r.enemies).toHaveLength(7);
+    expect(hostilesLeft(r)).toBe(7);
+  });
+  it("machines slide along cover instead of pinning against it", () => {
+    const r = run("LB01");
+    forceSpawn(r);
+    // A nailer directly east of the long partition with the rig due west:
+    // the straight line is wall, so a dumb bot would hug it forever.
+    const e = r.enemies.find((x) => x.type === "riveter")!;
+    e.pos = { x: 33.5, y: 8 };
+    e.prev = { ...e.pos };
+    r.rig.pos = { x: 24, y: 8 };
+    r.rig.prev = { ...r.rig.pos };
+    for (let i = 0; i < 360; i++) step(r);
+    // It shuffled along the wall toward a lane instead of freezing on it.
+    expect(Math.abs(e.pos.y - 8)).toBeGreaterThan(1.2);
   });
 });
 

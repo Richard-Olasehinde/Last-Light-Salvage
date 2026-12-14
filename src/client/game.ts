@@ -1024,9 +1024,17 @@ export class Game {
       canvas.dataset.rigY = r.rig.pos.y.toFixed(3);
       canvas.dataset.phase = r.phase;
       canvas.dataset.kills = String(r.machinesDisabled);
-      const target = r.enemies.find(
-        (e) => e.spawned && e.phase !== "disabled",
-      );
+      canvas.dataset.hp = String(Math.ceil(r.rig.hp));
+      let target: (typeof r.enemies)[number] | undefined;
+      let bestDist = Infinity;
+      for (const e of r.enemies) {
+        if (!e.spawned || e.phase === "disabled") continue;
+        const d = Math.hypot(e.pos.x - r.rig.pos.x, e.pos.y - r.rig.pos.y);
+        if (d < bestDist) {
+          bestDist = d;
+          target = e;
+        }
+      }
       if (target && this.renderer) {
         const sp = this.renderer.screen(target.pos);
         canvas.dataset.enemySX = sp.x.toFixed(1);

@@ -56,6 +56,10 @@ export interface Enemy {
   gate: Vec;
   aimPoint: Vec | null;
   elite: boolean;
+  /** Wall-slide state: seconds blocked, active flank, progress mark. */
+  stuckT?: number;
+  slide?: 1 | -1;
+  slideMark?: Vec | null;
 }
 export interface Projectile extends Poolable {
   pos: Vec;
@@ -736,6 +740,48 @@ function moveRig(r: RunState, input: Input): void {
     rig.velocity = { x: 0, y: 0 };
   }
 }
+/**
+ * Steps an enemy toward `dir`. When cover blocks the move, the machine
+ * slides along it toward the target's flank — flipping sides when that
+ * flank makes no progress — so nobody hugs a wall forever.
+ */
+function stepEnemy(r: RunState, e: Enemy, dir: Vec, speed: number): boolean {
+  const bounds = { w: r.arena.width, h: r.arena.height };
+  const desired = add(e.pos, mul(dir, speed * STEP));
+  const moved = moveCircle(e.pos, desired, 0.55, r.arena.walls, bounds);
+  if (dist(moved, desired) < 0.012) {
+    e.stuckT = 0;
+    e.slide = undefined;
+    e.slideMark = null;
+    e.pos = moved;
+    return true;
+  }
+  // Blocked: shuffle along the obstacle, biased forward so corners wrap.
+  const stuckT = (e.stuckT ?? 0) + STEP;
+  let slide: 1 | -1 = e.slide ?? 1;
+  const mark = e.slideMark;
+  if (stuckT > 0.6 && mark && dist(e.pos, mark) < 0.4) {
+    // This flank is shut too — take the other side from here.
+    slide = slide === 1 ? -1 : 1;
+    e.stuckT = 0;
+    e.slide = slide;
+    e.slideMark = { ...e.pos };
+  } else {
+    e.stuckT = stuckT;
+    e.slide = slide;
+    e.slideMark = mark ?? { ...e.pos };
+  }
+  const side = { x: -dir.y, y: dir.x };
+  const plan = normalize(add(mul(dir, 0.6), mul(side, slide)));
+  e.pos = moveCircle(
+    e.pos,
+    add(e.pos, mul(plan, speed * STEP)),
+    0.55,
+    r.arena.walls,
+    bounds,
+  );
+  return false;
+}
 function updateEnemies(r: RunState): void {
   for (const e of r.enemies) {
     e.prev = { ...e.pos };
@@ -771,42 +817,27 @@ function updateEnemies(r: RunState): void {
           e.phaseTime = 0.32;
           emit(r, "warning", "Sweeper swipe incoming", { enemyId: e.id });
         } else {
-          const step = mul(normalize(delta), 3 * STEP);
-          const desired = add(e.pos, step);
-          const moved = moveCircle(e.pos, desired, 0.55, r.arena.walls, {
-            w: r.arena.width,
-            h: r.arena.height,
-          });
-          if (dist(moved, desired) > 0.01) {
-            const side = { x: -delta.y, y: delta.x };
-            e.pos = moveCircle(
-              e.pos,
-              add(e.pos, mul(normalize(side), 2.5 * STEP)),
-              0.55,
-              r.arena.walls,
-              { w: r.arena.width, h: r.arena.height },
-            );
-          } else e.pos = moved;
+          stepEnemy(r, e, normalize(delta), 3.3);
         }
       } else if (e.phase === "windup") {
         e.phaseTime -= STEP;
         if (e.phaseTime <= 0) {
           e.phase = "attack";
           e.phaseTime = 0.16;
-          if (d < 2.05) damage(r, 12, "Sweeper swipe");
+          if (d < 2.05) damage(r, 10, "Sweeper swipe");
         }
       } else if (e.phase === "attack") {
         e.phaseTime -= STEP;
         if (e.phaseTime <= 0) {
           e.phase = "cooldown";
           e.phaseTime = 0.65;
-          e.cooldown = 1.2;
+          e.cooldown = 1.0;
         }
       } else if (e.phase === "cooldown") {
         e.phaseTime -= STEP;
         if (e.phaseTime <= 0) e.phase = "approach";
       }
-      if (d < r.rig.radius + 0.55) damage(r, 8, "Machine contact");
+      if (d < r.rig.radius + 0.55) damage(r, 6, "Machine contact");
     } else {
       // Nailer: ranged — holds a firing band, telegraphs with a visible
       // aim line, then fires a rivet that cover can block.
@@ -814,25 +845,21 @@ function updateEnemies(r: RunState): void {
         keep = 5;
       if (e.phase === "approach") {
         if (d > band) {
-          const moved = moveCircle(
-            e.pos,
-            add(e.pos, mul(normalize(delta), 2.6 * STEP)),
-            0.55,
-            r.arena.walls,
-            { w: r.arena.width, h: r.arena.height },
-          );
-          e.pos = moved;
+          stepEnemy(r, e, normalize(delta), 2.9);
         } else if (d < keep) {
-          const away = mul(normalize(delta), -2.2 * STEP);
-          e.pos = moveCircle(e.pos, add(e.pos, away), 0.55, r.arena.walls, {
-            w: r.arena.width,
-            h: r.arena.height,
-          });
-        } else if (e.cooldown <= 0 && visible(r.rig.pos, e.pos, r.arena.walls)) {
-          e.phase = "windup";
-          e.phaseTime = 0.55;
-          e.aimPoint = { ...r.rig.pos };
-          emit(r, "warning", "Nailer lining up a shot", { enemyId: e.id });
+          stepEnemy(r, e, mul(normalize(delta), -1), 2.2);
+        } else if (visible(r.rig.pos, e.pos, r.arena.walls)) {
+          if (e.cooldown <= 0) {
+            e.phase = "windup";
+            e.phaseTime = 0.42;
+            e.aimPoint = { ...r.rig.pos };
+            emit(r, "warning", "Nailer lining up a shot", { enemyId: e.id });
+          }
+        } else {
+          // Cover broke the line — strafe along it until a lane opens,
+          // rather than walking into the keep-distance ping-pong.
+          const side = { x: -delta.y, y: delta.x };
+          stepEnemy(r, e, normalize(side), 2.2);
         }
       } else if (e.phase === "windup") {
         e.phaseTime -= STEP;
@@ -846,14 +873,14 @@ function updateEnemies(r: RunState): void {
         e.phaseTime -= STEP;
         if (e.phaseTime <= 0) {
           e.phase = "cooldown";
-          e.phaseTime = 0.4;
-          e.cooldown = 1.5;
+          e.phaseTime = 0.35;
+          e.cooldown = 1.15;
         }
       } else if (e.phase === "cooldown") {
         e.phaseTime -= STEP;
         if (e.phaseTime <= 0) e.phase = "approach";
       }
-      if (d < r.rig.radius + 0.55) damage(r, 6, "Machine contact");
+      if (d < r.rig.radius + 0.55) damage(r, 5, "Machine contact");
     }
   }
 }

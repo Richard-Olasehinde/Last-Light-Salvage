@@ -17,6 +17,7 @@ type DatasetKey =
   | "enemyY"
   | "enemySX"
   | "enemySY"
+  | "hp"
   | "phase";
 
 async function canvasData(
@@ -43,6 +44,9 @@ async function canvasData(
       body: (document.body.innerText ?? "").slice(0, 400),
     }))
     .catch((e) => "eval fail " + e.message);
+  // The arena can detach mid-read when a defeat swaps the screen — that is
+  // the retry path's job, not a deadlock.
+  if (typeof dump === "object" && dump && dump.canvasCount === 0) return "";
   throw new Error(`canvasData(${key}) stuck: ${JSON.stringify(dump)}`);
 }
 
@@ -88,7 +92,8 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     stable = 0,
     farN = 0,
     bestDist = Infinity,
-    escapes = 0;
+    escapes = 0,
+    hp = 100;
   for (let i = 0; i < 900; i++) {
     if (!(await page.locator("#arena-canvas").count())) {
       const retry = page.getByRole("button", { name: "Retry operation" });
@@ -102,6 +107,7 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     }
     const done = Number((await canvasData(page, "kills")) ?? "0");
     if (done >= kills) return;
+    if (i % 3 === 0) hp = Number((await canvasData(page, "hp")) ?? "100") || 100;
     const ex = await canvasData(page, "enemyX");
     const ey = await canvasData(page, "enemyY");
     const rigSig = await canvasData(page, "rigX");
@@ -124,11 +130,15 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     const dx = Number(ex) - px,
       dy = Number(ey) - py,
       dist = Math.hypot(dx, dy);
+    if (dist < 5.5 && i % 5 === 0) await page.keyboard.press("q"); // EMP packs
+    // Broken hull: dash out of the machine's face whenever it is ready.
+    if (hp <= 65 && dist < 5.5 && i % 4 === 0)
+      await page.keyboard.press(" ");
     // Wall-pin escape: while out of range the gap must keep shrinking.
     // If it stops improving, the rig is hung on geometry (it drifts along
     // walls, so exact position equality never holds) — take the authored
     // wide flank north of the partitions and resume from open ground.
-    if (dist > 5.2) {
+    if (dist > 6.2) {
       if (dist < bestDist - 0.4) {
         bestDist = dist;
         farN = 0;
@@ -151,9 +161,10 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
       farN = 0;
       bestDist = dist;
     }
-    if (dist > 5.2 || dist < 3.0) {
-      // Short directional taps so a retreating target can never stall us.
-      const ax = dist > 5.2 ? Math.sign(dx) : -Math.sign(dx),
+    if (dist > 6.2 || dist < 4.5) {
+      // Hold a stand-off band: close enough to shoot, far enough that
+      // sweepers cannot swipe and contact damage never lands.
+      const ax = dist > 6.2 ? Math.sign(dx) : -Math.sign(dx),
         ay = dist > 5.2 ? Math.sign(dy) : -Math.sign(dy);
       const keys: string[] = [];
       if (ax) keys.push(ax > 0 ? "d" : "a");
@@ -218,9 +229,9 @@ test("Fresh profile boots into LB01; guides, combat, results and LB02 carry", as
   await dismissGuide(page);
   // Direct shooting: approach and gun down all three hostiles.
   await combatUntil(page, 1);
-  await expect(page.locator("#kills-value")).toContainText("1 / 3");
+  await expect(page.locator("#kills-value")).toContainText("1 / 6");
   await capture(page, "active");
-  await combatUntil(page, 3);
+  await combatUntil(page, 6);
   await expect(page.locator("#objective-progress")).toContainText("GATE READY");
   // Extract through the authored breach lane, then hold E.
   const px = Number(await canvasData(page, "rigX"));
@@ -318,6 +329,43 @@ test("mobile landscape controls and portrait gate are native DOM", async ({
   await expect(page.locator("#orientation")).toBeVisible();
   await page.setViewportSize({ width: 800, height: 450 });
   await expect(page.locator("#orientation")).toBeHidden();
+  // Portrait gated the run behind the pause dialog — resume, as a player would.
+  const resume = page.getByRole("button", { name: "Resume" });
+  if (await resume.count()) await resume.click();
+  // Twin-stick touch: left finger steers, and releasing the fire finger
+  // must not cancel the movement stick.
+  const canvas = page.locator("#arena-canvas");
+  const touch = (type: string, id: number, fx: number, fy: number) =>
+    canvas.evaluate(
+      (el, a) => {
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(
+          new PointerEvent(a.type, {
+            pointerId: a.id,
+            pointerType: "touch",
+            isPrimary: a.id === 1,
+            clientX: r.left + r.width * a.fx,
+            clientY: r.top + r.height * a.fy,
+            bubbles: true,
+            cancelable: true,
+            buttons: a.type === "pointerup" ? 0 : 1,
+          }),
+        );
+      },
+      { type, id, fx, fy },
+    );
+  await touch("pointerdown", 1, 0.25, 0.55);
+  await expect(page.locator("#stick")).toBeVisible();
+  await touch("pointermove", 1, 0.42, 0.55); // drag east: full vector
+  await touch("pointerdown", 2, 0.8, 0.4); // second finger aims/fires
+  await touch("pointerup", 2, 0.8, 0.4); // release fire only
+  await expect(page.locator("#stick")).toBeVisible(); // stick survives
+  const rigA = Number(await canvas.evaluate((el) => el.dataset.rigX));
+  await page.waitForTimeout(700);
+  const rigB = Number(await canvas.evaluate((el) => el.dataset.rigX));
+  expect(rigB).toBeGreaterThan(rigA + 0.3); // still driving one-fingered
+  await touch("pointerup", 1, 0.42, 0.55);
+  await expect(page.locator("#stick")).toBeHidden();
   await context.close();
 });
 
