@@ -85,7 +85,7 @@ export class Renderer {
       this.camera = { x: r.arena.width / 2, y: r.arena.height / 2 };
       return;
     }
-    this.scale = Math.max(19, Math.min(31, this.width / 35, this.height / 19));
+    this.scale = Math.max(28, Math.min(46, this.width / 23.5, this.height / 13));
     // Velocity look-ahead, capped at 12% of the viewport (docs/04 camera rule).
     let target = {
       x: r.rig.pos.x + r.rig.velocity.x * 0.22,
@@ -348,7 +348,7 @@ export class Renderer {
         const glint = asset("fx-glint");
         if (glint) {
           const pulse = 0.55 + Math.sin(p.bob * 2) * 0.2;
-          const wu = 0.95,
+          const wu = 1.25,
             hu = (wu * glint.im.naturalHeight) / glint.im.naturalWidth;
           c.save();
           c.globalAlpha = pulse;
@@ -387,7 +387,7 @@ export class Renderer {
         c.arc(p.pos.x, p.pos.y, 0.8, 0, Math.PI * 2);
         c.fill();
         if (art) {
-          const wu = art.w * 0.6,
+          const wu = art.w * 0.75,
             hu = (wu * art.im.naturalHeight) / art.im.naturalWidth;
           c.drawImage(art.im, p.pos.x - wu / 2, p.pos.y + bob - hu / 2, wu, hu);
         } else {
@@ -405,7 +405,7 @@ export class Renderer {
       const t = 1 - x.life / x.maxLife;
       const art = asset(x.tone === 1 ? "fx-emp-ring" : "fx-explosion");
       if (art) {
-        const size = x.radius * 2.5 * (0.42 + 0.58 * t),
+        const size = x.radius * 3.1 * (0.42 + 0.58 * t),
           hu = (size * art.im.naturalHeight) / art.im.naturalWidth;
         c.save();
         c.globalAlpha = Math.min(1, (1 - t) * 1.15);
@@ -528,12 +528,12 @@ export class Renderer {
           0.26,
         );
       }
-      const barW = e.elite ? 1.8 : 1.2,
-        barY = e.elite ? -1.05 : -0.85;
+      const barW = e.elite ? 2.1 : 1.5,
+        barY = e.elite ? -1.35 : -1.1;
       c.fillStyle = "#25353c";
-      c.fillRect(p.x - barW / 2, p.y + barY, barW, 0.1);
+      c.fillRect(p.x - barW / 2, p.y + barY, barW, 0.14);
       c.fillStyle = e.elite ? colors.amber : colors.danger;
-      c.fillRect(p.x - barW / 2, p.y + barY, (barW * e.hp) / e.maxHp, 0.1);
+      c.fillRect(p.x - barW / 2, p.y + barY, (barW * e.hp) / e.maxHp, 0.14);
       this.label(
         e.elite
           ? "WARDEN"
@@ -541,9 +541,9 @@ export class Renderer {
             ? "SWEEPER"
             : "NAILER",
         p.x,
-        p.y + 1.05,
+        p.y + 1.3,
         e.elite ? colors.amber : colors.danger,
-        e.elite ? 0.3 : 0.24,
+        e.elite ? 0.34 : 0.28,
       );
     }
   }
@@ -553,23 +553,23 @@ export class Renderer {
       if (!p.active) continue;
       const pos = lerpVec(p.prev, p.pos, alpha);
       if (p.splash) {
-        const glow = c.createRadialGradient(pos.x, pos.y, 0.03, pos.x, pos.y, 0.5);
+        const glow = c.createRadialGradient(pos.x, pos.y, 0.04, pos.x, pos.y, 0.68);
         glow.addColorStop(0, "rgba(105,227,195,0.95)");
         glow.addColorStop(1, "rgba(105,227,195,0)");
         c.fillStyle = glow;
         c.beginPath();
-        c.arc(pos.x, pos.y, 0.5, 0, Math.PI * 2);
+        c.arc(pos.x, pos.y, 0.68, 0, Math.PI * 2);
         c.fill();
         c.fillStyle = "#d9fff4";
         c.beginPath();
-        c.arc(pos.x, pos.y, 0.17, 0, Math.PI * 2);
+        c.arc(pos.x, pos.y, 0.23, 0, Math.PI * 2);
         c.fill();
         return;
       }
       c.strokeStyle = p.owner === "player" ? colors.amber : colors.danger;
-      c.lineWidth = p.owner === "player" ? 0.09 : 0.08;
+      c.lineWidth = p.owner === "player" ? 0.14 : 0.12;
       c.beginPath();
-      c.moveTo(pos.x - p.velocity.x * 0.015, pos.y - p.velocity.y * 0.015);
+      c.moveTo(pos.x - p.velocity.x * 0.02, pos.y - p.velocity.y * 0.02);
       c.lineTo(pos.x, pos.y);
       c.stroke();
     }
@@ -583,7 +583,7 @@ export class Renderer {
     c.save();
     c.globalAlpha = 0.4;
     c.strokeStyle = colors.teal;
-    c.lineWidth = 0.05;
+    c.lineWidth = 0.065;
     c.setLineDash([0.2, 0.16]);
     c.beginPath();
     c.moveTo(p.x + Math.cos(angle) * 0.8, p.y + Math.sin(angle) * 0.8);
@@ -665,7 +665,7 @@ export class Renderer {
       }
     }
     const rigName = (rigById[r.loadout.rig]?.name ?? "WREN").toUpperCase();
-    this.label(rigName, p.x, p.y - 1.05, color, 0.29);
+    this.label(rigName, p.x, p.y - 1.35, color, 0.33);
   }
   private label(
     text: string,

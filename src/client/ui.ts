@@ -357,7 +357,11 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
     )}</p><div class="gear-bottom"><span>${
       cost ? `${cost} scrap` : "FREE"
     } <small>${
-      unlock === "Start" ? "STARTER" : unlockKnown ? `UNLOCK ${unlock}` : "UNLOCKED BY PLAY"
+      unlock === "Start"
+        ? "STARTER"
+        : unlockKnown
+          ? `UNLOCK · OP ${unlock.slice(-2)}`
+          : "UNLOCKED BY PLAY"
     }</small></span>${
       owned
         ? button(
@@ -377,7 +381,7 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
               unlock === "Start"
                 ? "Start"
                 : unlockKnown
-                  ? "Clear " + unlock
+                  ? `Clear ${operationById[unlock]?.name ?? `OP ${unlock.slice(-2)}`}`
                   : "Locked"
             }</span>`
     }</div></article>`;

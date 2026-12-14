@@ -425,7 +425,9 @@ export class Game {
       return;
     }
     if (!this.save.unlocks.includes(operation) && operation !== "LB01") {
-      this.toast(`Clear the preceding operation to unlock ${operation}.`);
+      this.toast(
+        `Clear ${operationById[operation]?.name ?? "the preceding operation"} first.`,
+      );
       return;
     }
     if (this.save.checkpoint && id && this.save.checkpoint.operationId !== id) {
