@@ -105,12 +105,12 @@ describe("rewarded baseline and targeted experiment", () => {
     save.adSession.cardsShown = 2;
     expect(rewardFor(save, second, full)).toBeNull();
   });
-  it("targeted Decoy Cell freezes +40 scrap and 1 Relay only behind its flag", () => {
+  it("targeted Arc Chain freezes +40 scrap and 1 Relay only behind its flag", () => {
     const { save, receipt: r } = saved("LB02");
-    save.wallet.scrap = 430;
+    save.wallet.scrap = 300;
     save.components.relay = 1;
-    save.pinnedRecipe = "decoy-cell";
-    save.unlocks.push("decoy-cell");
+    save.pinnedRecipe = "arc-tap";
+    save.unlocks.push("arc-tap");
     expect(rewardFor(save, r, full)).toMatchObject({
       scrap: 49,
       variant: "baseline",

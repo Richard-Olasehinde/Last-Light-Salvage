@@ -1,4 +1,5 @@
-import { rigById, toolById } from "../content/catalog";
+import { gadgetById, rigById, toolById } from "../content/catalog";
+import { finaleOf, type DistrictId } from "../content/operations";
 import type { Loadout } from "../game/types";
 import { arenaFor, type Arena, type EnemyType } from "./world";
 import {
@@ -28,6 +29,10 @@ export const EMP_RADIUS = 4.5,
   EMP_COOLDOWN = 8,
   EMP_STUN = 1.8,
   EMP_DAMAGE = 12,
+  BARRIER_TIME = 2.5,
+  FRAG_DAMAGE = 30,
+  FRAG_RADIUS = 1.8,
+  FRAG_LIFE = 1.4,
   PICKUP_RANGE = 1.05,
   PROJECTILE_SPEED = 22,
   ENEMY_SHOT_SPEED = 11;
@@ -50,6 +55,7 @@ export interface Enemy {
   cooldown: number;
   gate: Vec;
   aimPoint: Vec | null;
+  elite: boolean;
 }
 export interface Projectile extends Poolable {
   pos: Vec;
@@ -58,6 +64,7 @@ export interface Projectile extends Poolable {
   damage: number;
   life: number;
   owner: "player" | "enemy";
+  splash?: number;
 }
 export interface Spark extends Poolable {
   pos: Vec;
@@ -124,6 +131,15 @@ export interface RunState {
     invulnerability: number;
   };
   aim: number;
+  mode: "operation" | "survival";
+  survival: {
+    district: DistrictId;
+    wave: number;
+    cleared: number;
+    intermission: number;
+    gatePool: { pos: Vec; type: "sweeper" | "riveter" }[];
+  } | null;
+  barrierTime: number;
   enemies: Enemy[];
   pools: {
     projectiles: Pool<Projectile>;
@@ -275,14 +291,17 @@ export function createRun(
       invulnerability: 0,
     },
     aim: -Math.PI / 2,
+    mode: "operation",
+    survival: null,
+    barrierTime: 0,
     enemies: arena.spawns.map((s) => ({
       id: s.id,
       type: s.type,
       pos: { ...s.pos },
       prev: { ...s.pos },
       angle: Math.PI / 2,
-      hp: s.type === "sweeper" ? 38 : 30,
-      maxHp: s.type === "sweeper" ? 38 : 30,
+      hp: s.hp ?? (s.type === "sweeper" ? 38 : 30),
+      maxHp: s.hp ?? (s.type === "sweeper" ? 38 : 30),
       spawnAt: s.at,
       spawned: false,
       phase: "spawn",
@@ -290,6 +309,7 @@ export function createRun(
       cooldown: 0,
       gate: { ...s.pos },
       aimPoint: null,
+      elite: !!s.elite,
     })),
     pools: makePools(),
     objective: {
@@ -318,6 +338,86 @@ export function createRun(
     inputAim: null,
   };
   return r;
+}
+export function createSurvivalRun(
+  district: DistrictId,
+  loadout: Loadout,
+  seed = 91731,
+  runId = `surv-${district}-${Date.now().toString(36)}`,
+): RunState {
+  const finale = finaleOf(district);
+  const r = createRun(finale, loadout, seed, runId);
+  const arena = arenaFor(finale);
+  r.mode = "survival";
+  r.enemies = [];
+  r.survival = {
+    district,
+    wave: 0,
+    cleared: 0,
+    intermission: 0,
+    gatePool: arena.spawns.map((sp) => ({ pos: { ...sp.pos }, type: sp.type })),
+  };
+  r.objective = {
+    done: false,
+    text: "Survive the waves. Bank your haul during a supply window.",
+    progress: 0,
+    total: 0,
+  };
+  return r;
+}
+function startSurvivalWave(r: RunState): void {
+  const sv = r.survival;
+  if (!sv) return;
+  sv.wave++;
+  const count = 2 + sv.wave;
+  const eliteWave = sv.wave % 4 === 0;
+  for (let i = 0; i < count; i++) {
+    const seed = sv.gatePool[(sv.wave * 3 + i) % sv.gatePool.length];
+    const baseHp = seed.type === "sweeper" ? 38 : 30;
+    const elite = eliteWave && i === 0;
+    r.enemies.push({
+      id: `${r.runId}-w${sv.wave}-${i}`,
+      type: seed.type,
+      pos: { ...seed.pos },
+      prev: { ...seed.pos },
+      angle: Math.PI / 2,
+      hp: elite ? 90 + sv.wave * 6 : baseHp,
+      maxHp: elite ? 90 + sv.wave * 6 : baseHp,
+      spawnAt: r.activeSeconds + 0.6 + i * 0.45,
+      spawned: false,
+      phase: "spawn",
+      phaseTime: 0,
+      cooldown: 0,
+      gate: { ...seed.pos },
+      aimPoint: null,
+      elite,
+    });
+  }
+  emit(r, "wave-start", `Wave ${sv.wave} — ${count} machines incoming.`);
+}
+function updateSurvival(r: RunState): void {
+  const sv = r.survival;
+  if (!sv || r.phase === "failed" || r.phase === "receiptPending") return;
+  const alive = r.enemies.some((e) => e.phase !== "disabled");
+  if (alive) return;
+  if (sv.intermission > 0) {
+    sv.intermission -= STEP;
+    if (sv.intermission <= 0) {
+      sv.intermission = 0;
+      startSurvivalWave(r);
+    }
+  } else if (sv.wave === 0) {
+    startSurvivalWave(r);
+  } else {
+    sv.cleared = sv.wave;
+    r.rig.hp = Math.min(r.rig.maxHp, r.rig.hp + 25);
+    sv.intermission = 6;
+    emit(
+      r,
+      "supply-window",
+      `Wave ${sv.wave} cleared — supply window open. Extract to bank.`,
+    );
+  }
 }
 export function dashCooldown(r: RunState): number {
   const module =
@@ -413,6 +513,22 @@ function killEnemy(r: RunState, e: Enemy): void {
   updateObjective(r);
 }
 function updateObjective(r: RunState): void {
+  if (r.mode === "survival" && r.survival) {
+    const sv = r.survival;
+    r.objective.progress = sv.cleared;
+    r.objective.done = sv.cleared >= 1 && sv.intermission > 0;
+    r.objective.text = r.objective.done
+      ? "Supply window open — hold E at the gate to bank this haul."
+      : sv.intermission > 0
+        ? `Supply window closes in ${sv.intermission.toFixed(1)} s.`
+        : `Survive the waves · incoming wave ${sv.wave + 1} · banked waves ${sv.cleared}.`;
+    if (r.objective.done && r.phase === "active") {
+      r.phase = "gate_ready";
+      emit(r, "gate-ready", "Supply window — gate ready, hold E to bank.");
+    }
+    if (!r.objective.done && r.phase === "gate_ready") r.phase = "active";
+    return;
+  }
   r.objective.progress = r.machinesDisabled;
   r.objective.done = r.machinesDisabled >= r.objective.total;
   r.objective.text = r.objective.done
@@ -456,20 +572,31 @@ function firePlayer(r: RunState): void {
     if (best)
       angle = Math.atan2(best.pos.y - r.rig.pos.y, best.pos.x - r.rig.pos.x);
   }
-  const p = acquire(r.pools.projectiles);
-  if (!p) return;
-  p.pos = {
-    x: r.rig.pos.x + Math.cos(angle) * 0.7,
-    y: r.rig.pos.y + Math.sin(angle) * 0.7,
-  };
-  p.prev = { ...p.pos };
-  p.velocity = mul({ x: Math.cos(angle), y: Math.sin(angle) }, PROJECTILE_SPEED);
-  p.damage = tool.damage;
-  p.life = tool.range / PROJECTILE_SPEED + 0.12;
-  p.owner = "player";
-  r.cooldowns.primary = tool.interval;
-  spawnCasing(r, p.pos, angle);
-  spawnSparks(r, p.pos, 3, 3);
+  const speed = tool.speed ?? PROJECTILE_SPEED;
+  const pellets = tool.pattern === "spread" ? Math.max(1, tool.pellets ?? 1) : 1;
+  const arc = tool.pattern === "spread" ? tool.spread ?? 0.3 : 0;
+  for (let i = 0; i < pellets; i++) {
+    const a = pellets > 1 ? angle + (i / (pellets - 1) - 0.5) * arc : angle;
+    const p = acquire(r.pools.projectiles);
+    if (!p) break;
+    p.pos = {
+      x: r.rig.pos.x + Math.cos(a) * 0.7,
+      y: r.rig.pos.y + Math.sin(a) * 0.7,
+    };
+    p.prev = { ...p.pos };
+    p.velocity = mul({ x: Math.cos(a), y: Math.sin(a) }, speed);
+    p.damage = tool.damage;
+    p.life = tool.range / speed + 0.12;
+    p.owner = "player";
+    p.splash = tool.pattern === "splash" ? tool.splash : undefined;
+    if (i === 0) {
+      spawnCasing(r, p.pos, a);
+      spawnSparks(r, p.pos, 3, 3);
+    }
+  }
+  const overclock = r.loadout.module === "overclock";
+  const rate = overclock ? (r.loadout.moduleGrade === 2 ? 0.8 : 0.9) : 1;
+  r.cooldowns.primary = tool.interval * rate;
   emit(r, "fire", undefined, { owner: "player" });
 }
 function fireEnemy(r: RunState, e: Enemy): void {
@@ -492,8 +619,56 @@ function fireEnemy(r: RunState, e: Enemy): void {
   emit(r, "enemy-fire", undefined, { enemyId: e.id });
 }
 function useGadget(r: RunState): void {
-  r.cooldowns.gadget = EMP_COOLDOWN;
+  const gadget = r.loadout.gadget ?? "emp-pulse";
   r.gadgetUsed = true;
+  if (gadget === "frag-charge") {
+    const angle = r.inputAim
+      ? Math.atan2(r.inputAim.y - r.rig.pos.y, r.inputAim.x - r.rig.pos.x)
+      : r.rig.angle;
+    const p = acquire(r.pools.projectiles);
+    if (!p) return;
+    p.pos = { ...r.rig.pos };
+    p.prev = { ...p.pos };
+    p.velocity = mul({ x: Math.cos(angle), y: Math.sin(angle) }, 12);
+    p.damage = FRAG_DAMAGE;
+    p.life = FRAG_LIFE;
+    p.owner = "player";
+    p.splash = FRAG_RADIUS;
+    r.cooldowns.gadget = gadgetById["frag-charge"].cooldown;
+    spawnSparks(r, p.pos, 4, 4);
+    emit(r, "frag", "Frag charge out — fire in the hole.");
+    return;
+  }
+  if (gadget === "barrier-burst") {
+    r.barrierTime = BARRIER_TIME;
+    r.cooldowns.gadget = gadgetById["barrier-burst"].cooldown;
+    spawnExplosion(r, r.rig.pos, 1, 3.4);
+    spawnSparks(r, r.rig.pos, 12, 6);
+    let pushed = 0;
+    for (const e of r.enemies) {
+      if (!e.spawned || e.phase === "disabled") continue;
+      const d = dist(e.pos, r.rig.pos);
+      if (d > 3.4) continue;
+      const a = Math.atan2(e.pos.y - r.rig.pos.y, e.pos.x - r.rig.pos.x);
+      e.pos = moveCircle(
+        e.pos,
+        { x: e.pos.x + Math.cos(a) * 1.1, y: e.pos.y + Math.sin(a) * 1.1 },
+        0.55,
+        r.arena.walls,
+        { w: r.arena.width, h: r.arena.height },
+      );
+      pushed++;
+    }
+    emit(
+      r,
+      "barrier",
+      pushed
+        ? `Barrier up — ${pushed} pushed back, 70% damage cut for 2.5 s.`
+        : "Barrier up — 70% damage cut for 2.5 s.",
+    );
+    return;
+  }
+  r.cooldowns.gadget = EMP_COOLDOWN;
   r.empFlash = 0.5;
   spawnExplosion(r, r.rig.pos, 1, EMP_RADIUS);
   spawnSparks(r, r.rig.pos, 16, 7);
@@ -690,7 +865,10 @@ export function damage(r: RunState, amount: number, reason: string): void {
     r.phase === "results"
   )
     return;
-  const actual = r.rig.dashTime > 0 ? Math.ceil(amount * 0.5) : amount;
+  const barrier = r.barrierTime > 0 ? 0.3 : 1;
+  const actual = Math.ceil(
+    amount * barrier * (r.rig.dashTime > 0 ? 0.5 : 1),
+  );
   r.rig.hp = Math.max(0, r.rig.hp - actual);
   r.rig.invulnerability = 0.6;
   r.damageTaken += actual;
@@ -707,6 +885,33 @@ export function damage(r: RunState, amount: number, reason: string): void {
     r.failureReason = reason;
     emit(r, "defeat", reason);
   }
+}
+function splashAt(r: RunState, at: Vec, damage: number, radius: number): void {
+  spawnExplosion(r, at, 1, radius);
+  spawnSparks(r, at, 12, 6);
+  let hits = 0;
+  for (const e of r.enemies) {
+    if (!e.spawned || e.phase === "disabled") continue;
+    if (dist(e.pos, at) > radius + 0.55) continue;
+    hits++;
+    const hp = e.hp;
+    e.hp = Math.max(0, e.hp - damage);
+    const push = Math.min(0.45, (radius - dist(e.pos, at) + 0.2) * 0.5);
+    if (push > 0) {
+      const a = Math.atan2(e.pos.y - at.y, e.pos.x - at.x);
+      e.pos = moveCircle(
+        e.pos,
+        { x: e.pos.x + Math.cos(a) * push, y: e.pos.y + Math.sin(a) * push },
+        0.55,
+        r.arena.walls,
+        { w: r.arena.width, h: r.arena.height },
+      );
+    }
+    if (hp > 0 && e.hp <= 0) killEnemy(r, e);
+  }
+  emit(r, "hit", hits ? `Splash — ${hits} machine${hits > 1 ? "s" : ""} hit.` : undefined, {
+    splash: true,
+  });
 }
 function updateProjectiles(r: RunState): void {
   for (const p of r.pools.projectiles.items) {
@@ -739,17 +944,22 @@ function updateProjectiles(r: RunState): void {
       }
     }
     if (hitEnemy) {
-      const e = hitEnemy;
-      e.hp = Math.max(0, e.hp - p.damage);
-      spawnSparks(r, p.pos, 6, 5);
-      spawnExplosion(r, p.pos, 0, 0.5);
-      emit(r, "hit", undefined, { enemyId: e.id, damage: p.damage });
-      if (e.hp <= 0) killEnemy(r, e);
+      if (p.splash) {
+        splashAt(r, p.pos, p.damage, p.splash);
+      } else {
+        const e = hitEnemy;
+        e.hp = Math.max(0, e.hp - p.damage);
+        spawnSparks(r, p.pos, 6, 5);
+        spawnExplosion(r, p.pos, 0, 0.5);
+        emit(r, "hit", undefined, { enemyId: e.id, damage: p.damage });
+        if (e.hp <= 0) killEnemy(r, e);
+      }
       release(r.pools.projectiles, p);
       continue;
     }
     if (wallT !== Infinity) {
-      spawnSparks(r, p.pos, 4, 4);
+      if (p.owner === "player" && p.splash) splashAt(r, p.pos, p.damage, p.splash);
+      else spawnSparks(r, p.pos, 4, 4);
       release(r.pools.projectiles, p);
       continue;
     }
@@ -812,6 +1022,7 @@ export function step(r: RunState, input: Input = emptyInput()): void {
   r.cooldowns.primary = Math.max(0, r.cooldowns.primary - STEP);
   r.cooldowns.gadget = Math.max(0, r.cooldowns.gadget - STEP);
   r.empFlash = Math.max(0, r.empFlash - STEP);
+  r.barrierTime = Math.max(0, r.barrierTime - STEP);
   r.inputAssist = !!input.assist;
   r.inputAim = input.aim ? { ...input.aim } : null;
   if (input.interact) interact(r);
@@ -822,10 +1033,14 @@ export function step(r: RunState, input: Input = emptyInput()): void {
   updateProjectiles(r);
   updateEffects(r);
   updatePickups(r);
+  updateSurvival(r);
   updateObjective(r);
   if (r.objective.done && inGate(r)) r.gateSeated = true;
   if (r.phase === "charging") {
-    if (!inGate(r)) {
+    if (
+      !inGate(r) ||
+      (r.mode === "survival" && !r.objective.done && r.survival !== null)
+    ) {
       r.extraction.progress = 0;
       r.extraction.interrupts++;
       r.phase = r.objective.done ? "gate_ready" : "active";

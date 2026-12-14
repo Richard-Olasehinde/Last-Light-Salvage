@@ -1,7 +1,18 @@
 import { audio } from "../audio/buses";
-import { deviceById, itemById } from "../content/catalog";
-import type { DeviceId, ModuleId, RigId, ToolId } from "../content/catalog";
-import { nextOperation, operationById } from "../content/operations";
+import {
+  bindAudioGestures,
+  playSfx,
+  setMusicWanted,
+  syncAudio,
+} from "../audio/synth";
+import { gadgetById, itemById } from "../content/catalog";
+import type { GadgetId, ModuleId, RigId, ToolId } from "../content/catalog";
+import {
+  finaleOf,
+  nextOperation,
+  operationById,
+  type DistrictId,
+} from "../content/operations";
 import {
   abandon,
   advanceCampaignTime,
@@ -13,6 +24,7 @@ import {
   revision,
   setCheckpoint,
   settleExtraction,
+  settleSurvival,
   touchSession,
 } from "../game/save";
 import type { Loadout, Receipt, SaveDocument } from "../game/types";
@@ -34,6 +46,7 @@ import {
 } from "../platform/storage";
 import {
   createRun,
+  createSurvivalRun,
   dashCooldown,
   gateEligible,
   restoreRun,
@@ -102,6 +115,7 @@ export class Game {
   private resetConfirmed = false;
   private pendingFirstStart = false;
   constructor(private root: HTMLElement) {
+    bindAudioGestures();
     this.root.addEventListener("click", this.click);
     this.root.addEventListener("change", this.change);
     this.root.addEventListener("keydown", this.modalKey);
@@ -229,6 +243,7 @@ export class Game {
             this.run?.scrapCollected ?? 0,
             this.save,
             this.canRevive(),
+            this.run?.mode === "survival",
           )
         : this.receipt
           ? ui.results(this.save, this.receipt, this.reward, this.adStatus)
@@ -266,6 +281,9 @@ export class Game {
       );
     this.attachCanvas();
     this.applyPreferences();
+    setMusicWanted(
+      this.screen !== "LOADING" && this.screen !== "AD_PENDING",
+    );
     this.updateHud();
     if (this.modal || this.screen === "AD_PENDING")
       queueMicrotask(() =>
@@ -336,6 +354,7 @@ export class Game {
       sound: this.save.preferences.soundMuted,
       master: this.save.preferences.masterMuted,
     });
+    syncAudio();
   }
   private async persist(doc: SaveDocument): Promise<boolean> {
     const task = this.saveQueue
@@ -434,6 +453,41 @@ export class Game {
       .querySelector<HTMLCanvasElement>("#arena-canvas")
       ?.focus({ preventScroll: true });
   }
+  private startSurvival(district: DistrictId): void {
+    if (this.orientationBlocked) {
+      this.toast("Rotate to landscape before starting.");
+      return;
+    }
+    const finale = finaleOf(district);
+    if (!this.save.firstClearKeys.includes(finale)) {
+      this.toast("Clear this district's finale to open Survival.");
+      return;
+    }
+    if (this.save.checkpoint) {
+      this.toast("Park or abandon the parked run before starting Survival.");
+      return;
+    }
+    this.run = createSurvivalRun(
+      district,
+      this.save.equipped,
+      91731,
+      `surv-${district}-${Date.now().toString(36)}`,
+    );
+    this.failure = false;
+    this.receipt = null;
+    this.reward = null;
+    this.evaluatedReceipt = null;
+    this.screen = "ACTIVE";
+    this.modal = null;
+    this.clock.reset();
+    this.lastCheckpoint = 0;
+    this.render();
+    platform.start();
+    void this.persist(setCheckpoint(this.save, this.run));
+    this.root
+      .querySelector<HTMLCanvasElement>("#arena-canvas")
+      ?.focus({ preventScroll: true });
+  }
   private pause(): void {
     if (this.screen !== "ACTIVE" || !this.run) return;
     this.input?.clear();
@@ -491,7 +545,10 @@ export class Game {
   private async settle(): Promise<void> {
     if (!this.run || this.settling) return;
     this.settling = true;
-    const result = settleExtraction(this.save, this.run);
+    const result =
+      this.run.mode === "survival"
+        ? settleSurvival(this.save, this.run)
+        : settleExtraction(this.save, this.run);
     this.receipt = result.receipt;
     this.pendingSettlement = true;
     const saved = await this.persist(result.save);
@@ -511,14 +568,16 @@ export class Game {
     this.modal = null;
     this.pendingSettlement = false;
     platform.stop();
-    if (
-      this.receipt.operationId === "LB01" &&
-      !this.save.preferences.hintsDismissed.includes("tutorial-complete")
-    ) {
-      this.save.preferences.hintsDismissed.push("tutorial-complete");
-      void this.persist(revision(this.save));
+    if (this.receipt.mode !== "survival") {
+      if (
+        this.receipt.operationId === "LB01" &&
+        !this.save.preferences.hintsDismissed.includes("tutorial-complete")
+      ) {
+        this.save.preferences.hintsDismissed.push("tutorial-complete");
+        void this.persist(revision(this.save));
+      }
+      this.evaluateAds();
     }
-    this.evaluateAds();
     this.render();
   }
   private evaluateAds(): void {
@@ -728,6 +787,7 @@ export class Game {
       "[data-action]",
     );
     if (!target) return;
+    playSfx("ui");
     const action = target.dataset.action!;
     if (action === "home") {
       if (this.screen === "ACTIVE" || this.screen === "PAUSE") this.park();
@@ -742,6 +802,9 @@ export class Game {
       this.screen = "MAP";
       this.modal = null;
       this.render();
+    } else if (action.startsWith("survival:")) {
+      if (this.screen === "ACTIVE" || this.screen === "PAUSE") this.park();
+      this.startSurvival(action.split(":")[1] as DistrictId);
     } else if (action.startsWith("district:")) {
       this.mapDistrict = action.split(":")[1];
       this.render();
@@ -775,7 +838,11 @@ export class Game {
     else if (action === "help") this.openModal("help");
     else if (action === "close-modal") this.closeModal();
     else if (action === "continue") this.continue();
-    else if (action === "retry" && this.run) this.start(this.run.operationId);
+    else if (action === "retry" && this.run) {
+      if (this.run.mode === "survival" && this.run.survival)
+        this.startSurvival(this.run.survival.district);
+      else this.start(this.run.operationId);
+    }
     else if (action === "retry-save") this.retrySave();
     else if (action === "reward") this.requestAd("rewarded");
     else if (action === "dash") this.input?.action("dash");
@@ -820,11 +887,7 @@ export class Game {
         const change: Partial<Loadout> = {};
         if (kind === "rig") change.rig = id as RigId;
         if (kind === "tool") change.tool = id as ToolId;
-        if (kind === "device") {
-          const d = deviceById[id as DeviceId];
-          if (d.slot === "A") change.deviceA = d.id;
-          else change.deviceB = d.id;
-        }
+        if (kind === "gadget") change.gadget = id as GadgetId;
         if (kind === "module") change.module = id as ModuleId;
         void this.persist(equip(this.save, change)).then((ok) => {
           if (ok) {
@@ -843,6 +906,7 @@ export class Game {
         void this.persist(purchase(this.save, action.split(":")[1])).then(
           (ok) => {
             if (ok) {
+              playSfx("purchase");
               this.render();
               this.toast("Purchase saved.");
             }
@@ -906,6 +970,11 @@ export class Game {
   };
   private hintKey(): string | null {
     if (!this.run) return null;
+    if (this.run.mode === "survival") {
+      if (this.run.objective.done) return "survival:bank";
+      if (!this.run.gadgetUsed) return "survival:gadget";
+      return "survival:hold";
+    }
     if (this.run.operationId === "LB01") {
       if (this.run.machinesDisabled === 0) return "LB01:engage";
       if (this.run.objective.done) return "LB01:extract";
@@ -974,16 +1043,32 @@ export class Game {
       if (el) el.textContent = text;
     };
     set("objective-text", r.objective.text);
+    const survival = r.mode === "survival";
+    const alive = r.enemies.filter(
+      (e) => e.spawned && e.phase !== "disabled",
+    ).length;
     set(
       "objective-progress",
-      r.objective.done
-        ? "GATE READY"
-        : `${r.machinesDisabled} / ${r.objective.total} DISABLED`,
+      survival
+        ? r.objective.done
+          ? "BANK READY"
+          : `WAVE ${r.survival?.wave ?? 0} · BANKED ${r.survival?.cleared ?? 0}`
+        : r.objective.done
+          ? "GATE READY"
+          : `${r.machinesDisabled} / ${r.objective.total} DISABLED`,
     );
     set("hp-value", `${r.rig.hp} / ${r.rig.maxHp}`);
     set("scrap-value", String(r.scrapCollected));
-    set("hostiles-value", String(Math.max(0, r.objective.total - r.machinesDisabled)));
-    set("kills-value", `${r.machinesDisabled} / ${r.objective.total}`);
+    set(
+      "hostiles-value",
+      String(survival ? alive : Math.max(0, r.objective.total - r.machinesDisabled)),
+    );
+    set(
+      "kills-value",
+      survival
+        ? `WAVE ${r.survival?.wave ?? 0} · BANKED ${r.survival?.cleared ?? 0}`
+        : `${r.machinesDisabled} / ${r.objective.total}`,
+    );
     set("field-scrap-value", String(r.scrapCollected));
     set(
       "extract-value",
@@ -1007,6 +1092,8 @@ export class Game {
     const gadget = this.root.querySelector<HTMLButtonElement>("#gadget-btn");
     if (gadget) {
       gadget.disabled = r.cooldowns.gadget > 0;
+      const gName = gadgetById[r.loadout.gadget ?? "emp-pulse"]?.name ?? "Gadget";
+      gadget.querySelector("strong")!.textContent = gName;
       gadget.querySelector("small")!.textContent =
         r.cooldowns.gadget > 0 ? `${r.cooldowns.gadget.toFixed(1)} s` : "Q";
     }
@@ -1014,11 +1101,13 @@ export class Game {
     if (interact) {
       const gate = gateEligible(r);
       interact.disabled = !gate && r.phase !== "charging";
+      const verb = r.mode === "survival" ? "Banking" : "Extracting";
+      const idle = r.mode === "survival" ? "Bank haul" : "Extract";
       interact.querySelector("strong")!.textContent =
         r.phase === "charging"
-          ? `Extracting ${Math.max(0, 3 - r.extraction.progress).toFixed(1)}s`
+          ? `${verb} ${Math.max(0, 3 - r.extraction.progress).toFixed(1)}s`
           : gate
-            ? "Extract"
+            ? idle
             : "Interact";
       interact.querySelector("small")!.textContent = gate ? "3 s HOLD" : "E";
     }
@@ -1061,6 +1150,21 @@ export class Game {
           "Clear the floor",
           "Four hostiles this time. Cover blocks their fire — flank and extract.",
         ],
+        "survival:hold": [
+          "01",
+          "Survive the waves",
+          "Machines come in waves. Bank at the gate during a supply window.",
+        ],
+        "survival:gadget": [
+          "02",
+          "Use your gadget",
+          "Q fires your gadget — EMP, Frag or Barrier. It buys breathing room.",
+        ],
+        "survival:bank": [
+          "03",
+          "Bank the haul",
+          "Supply window open — hold E at the gate to bank waves and scrap.",
+        ],
       };
       const data = key ? hints[key] : undefined;
       if (data) {
@@ -1089,6 +1193,28 @@ export class Game {
           event.message,
           event.type === "warning" || event.type === "defeat",
         );
+      const sfx: Record<string, Parameters<typeof playSfx>[0]> = {
+        fire: "fire",
+        "enemy-fire": "enemy-fire",
+        hit: "hit",
+        "enemy-disabled": "kill",
+        emp: "emp",
+        dash: "dash",
+        "gate-ready": "ready",
+        "extraction-start": "extract-start",
+        "extraction-complete": "extract-complete",
+        damage: "hurt",
+        warning: "warning",
+        defeat: "defeat",
+        spawn: "spawn",
+        "wave-start": "wave",
+        "supply-window": "ready",
+        frag: "frag",
+        barrier: "barrier",
+      };
+      if (event.type === "pickup")
+        playSfx(event.data?.kind === "component" ? "component" : "pickup");
+      else if (sfx[event.type]) playSfx(sfx[event.type]);
       if (["enemy-disabled", "gate-ready"].includes(event.type))
         this.checkpoint();
     }

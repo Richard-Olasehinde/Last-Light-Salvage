@@ -1813,7 +1813,7 @@ kbd {
   content: "";
   position: absolute;
   inset: -4%;
-  background: url(../../assets/ui/home-backdrop.jpg) center / cover no-repeat;
+  background: url(../../assets/ui/cover.jpg) center / cover no-repeat;
   z-index: 0;
   animation: home-drift 44s ease-in-out infinite alternate;
 }
@@ -1871,7 +1871,7 @@ kbd {
 .rig-showcase-art {
   position: relative;
   height: min(30vh, 290px);
-  aspect-ratio: 220 / 314;
+  aspect-ratio: 320 / 210;
   background: url(../../assets/world/rig-wren.png) center / contain no-repeat;
   filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.6));
   animation: rig-float 3.8s ease-in-out infinite alternate;

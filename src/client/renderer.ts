@@ -1,6 +1,18 @@
 import { angleDelta, clamp, lerpVec, type Vec } from "../sim/geometry";
 import { inGate, type RunState } from "../sim/simulation";
-import { asset, loadWorldAssets } from "./assets";
+import { operationById } from "../content/operations";
+import { rigById } from "../content/catalog";
+import {
+  asset,
+  crateFor,
+  enemySprite,
+  floorFor,
+  gateFor,
+  loadWorldAssets,
+  rigSprite,
+  wallFor,
+  type DistrictId,
+} from "./assets";
 
 const colors = {
   bg: "#0b1218",
@@ -14,6 +26,12 @@ const colors = {
   danger: "#ff7b77",
   violet: "#b8a1f3",
 };
+function districtOf(r: RunState): DistrictId {
+  if (r.mode === "survival" && r.survival) return r.survival.district;
+  return operationById[r.operationId]?.district ?? "foundry";
+}
+const PROP_ID = /crate|cabinet|buffer|stack|vent|plaza-crate|^ash\d/;
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private width = 1;
@@ -24,6 +42,8 @@ export class Renderer {
   private observer: ResizeObserver;
   private floorPattern: CanvasPattern | null = null;
   private floorPatternSource: HTMLImageElement | null = null;
+  private wallPattern: CanvasPattern | null = null;
+  private wallPatternSource: HTMLImageElement | null = null;
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d")!;
     this.observer = new ResizeObserver(() => this.resize());
@@ -120,7 +140,7 @@ export class Renderer {
   }
   private grid(r: RunState): void {
     const c = this.ctx;
-    const floor = asset("floor");
+    const floor = asset(floorFor(districtOf(r)));
     if (floor) {
       if (this.floorPatternSource !== floor.im) {
         this.floorPattern = c.createPattern(floor.im, "repeat");
@@ -179,17 +199,47 @@ export class Renderer {
   }
   private walls(r: RunState): void {
     const c = this.ctx;
-    const wallArt = asset("wall");
+    const d = districtOf(r);
+    const wallArt = asset(wallFor(d));
+    if (wallArt && this.wallPatternSource !== wallArt.im) {
+      this.wallPattern = c.createPattern(wallArt.im, "repeat");
+      this.wallPatternSource = wallArt.im;
+      this.wallPattern?.setTransform(
+        new DOMMatrix().scale(wallArt.w / wallArt.im.naturalWidth),
+      );
+    }
     for (const w of r.arena.walls) {
-      if (wallArt) {
+      const prop = PROP_ID.test(w.id ?? "");
+      if (prop) {
+        const cs = asset(crateFor(d));
+        if (cs) {
+          const wu = Math.max(w.w, w.h) * 1.28,
+            hu = (wu * cs.im.naturalHeight) / cs.im.naturalWidth;
+          const cx = w.x + w.w / 2,
+            cy = w.y + w.h / 2;
+          c.fillStyle = "rgba(0,0,0,0.4)";
+          c.beginPath();
+          c.ellipse(cx + 0.09, cy + 0.13, wu * 0.4, hu * 0.36, 0, 0, Math.PI * 2);
+          c.fill();
+          c.drawImage(cs.im, cx - wu / 2, cy - hu / 2, wu, hu);
+          continue;
+        }
+      }
+      if (this.wallPattern) {
         c.save();
         c.beginPath();
         c.rect(w.x, w.y, w.w, w.h);
         c.clip();
-        c.drawImage(wallArt.im, w.x, w.y, w.w, w.h);
+        c.fillStyle = this.wallPattern;
+        c.fillRect(w.x, w.y, w.w, w.h);
+        // North-light bevel so every wall reads with physical depth.
+        c.fillStyle = "rgba(255,255,255,0.07)";
+        c.fillRect(w.x, w.y, w.w, 0.09);
+        c.fillStyle = "rgba(0,0,0,0.32)";
+        c.fillRect(w.x, w.y + w.h - 0.12, w.w, 0.12);
         c.restore();
         c.strokeStyle = colors.wallEdge;
-        c.lineWidth = 0.06;
+        c.lineWidth = 0.05;
         c.strokeRect(w.x, w.y, w.w, w.h);
         continue;
       }
@@ -217,6 +267,19 @@ export class Renderer {
     const c = this.ctx,
       g = r.arena.gate,
       ready = r.objective.done;
+    const gArt = asset(gateFor(districtOf(r)));
+    if (gArt) {
+      const wu = gArt.w,
+        hu = (wu * gArt.im.naturalHeight) / gArt.im.naturalWidth;
+      c.save();
+      c.globalAlpha = ready ? 1 : 0.72;
+      if (ready) {
+        c.shadowColor = "rgba(105,227,195,0.85)";
+        c.shadowBlur = 22;
+      }
+      c.drawImage(gArt.im, g.pos.x - wu / 2, g.pos.y - hu / 2, wu, hu);
+      c.restore();
+    }
     c.strokeStyle = ready ? colors.teal : "#53666e";
     c.lineWidth = 0.09;
     c.setLineDash(ready ? [] : [0.18, 0.18]);
@@ -282,6 +345,22 @@ export class Renderer {
       if (!p.active) continue;
       const bob = Math.sin(p.bob) * 0.08;
       if (p.kind === "scrap") {
+        const glint = asset("fx-glint");
+        if (glint) {
+          const pulse = 0.55 + Math.sin(p.bob * 2) * 0.2;
+          const wu = 0.95,
+            hu = (wu * glint.im.naturalHeight) / glint.im.naturalWidth;
+          c.save();
+          c.globalAlpha = pulse;
+          c.drawImage(
+            glint.im,
+            p.pos.x - wu / 2,
+            p.pos.y + bob - hu / 2,
+            wu,
+            hu,
+          );
+          c.restore();
+        }
         c.fillStyle = colors.amber;
         c.strokeStyle = "#7a5a30";
         c.lineWidth = 0.05;
@@ -324,6 +403,22 @@ export class Renderer {
     for (const x of r.pools.explosions.items) {
       if (!x.active) continue;
       const t = 1 - x.life / x.maxLife;
+      const art = asset(x.tone === 1 ? "fx-emp-ring" : "fx-explosion");
+      if (art) {
+        const size = x.radius * 2.5 * (0.42 + 0.58 * t),
+          hu = (size * art.im.naturalHeight) / art.im.naturalWidth;
+        c.save();
+        c.globalAlpha = Math.min(1, (1 - t) * 1.15);
+        c.drawImage(
+          art.im,
+          x.pos.x - size / 2,
+          x.pos.y - hu / 2,
+          size,
+          hu,
+        );
+        c.restore();
+        continue;
+      }
       c.strokeStyle =
         x.tone === 1
           ? `rgba(184,161,243,${(1 - t).toFixed(3)})`
@@ -368,17 +463,24 @@ export class Renderer {
       if (!e.spawned || e.phase === "disabled") continue;
       const p = lerpVec(e.prev, e.pos, alpha),
         c = this.ctx;
-      const art = asset("sweeper");
+      const art = asset(enemySprite(e.type, districtOf(r), e.elite));
       if (art) {
-        const wu = art.w,
+        const wu = art.w * (e.elite ? 1.06 : 1),
           hu = (wu * art.im.naturalHeight) / art.im.naturalWidth;
         c.fillStyle = "rgba(0,0,0,0.34)";
         c.beginPath();
         c.ellipse(p.x + 0.1, p.y + 0.14, wu * 0.4, hu * 0.38, 0, 0, Math.PI * 2);
         c.fill();
+        if (e.elite) {
+          c.strokeStyle = "rgba(239,184,109,0.9)";
+          c.lineWidth = 0.07;
+          c.beginPath();
+          c.ellipse(p.x, p.y + 0.05, wu * 0.52, hu * 0.5, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
         c.save();
         c.translate(p.x, p.y);
-        c.rotate(e.angle + Math.PI / 2);
+        c.rotate(e.angle);
         c.drawImage(art.im, -wu / 2, -hu / 2, wu, hu);
         c.restore();
       } else {
@@ -426,16 +528,22 @@ export class Renderer {
           0.26,
         );
       }
+      const barW = e.elite ? 1.8 : 1.2,
+        barY = e.elite ? -1.05 : -0.85;
       c.fillStyle = "#25353c";
-      c.fillRect(p.x - 0.6, p.y - 0.85, 1.2, 0.1);
-      c.fillStyle = colors.danger;
-      c.fillRect(p.x - 0.6, p.y - 0.85, (1.2 * e.hp) / e.maxHp, 0.1);
+      c.fillRect(p.x - barW / 2, p.y + barY, barW, 0.1);
+      c.fillStyle = e.elite ? colors.amber : colors.danger;
+      c.fillRect(p.x - barW / 2, p.y + barY, (barW * e.hp) / e.maxHp, 0.1);
       this.label(
-        e.type === "sweeper" ? "SWEEPER" : "NAILER",
+        e.elite
+          ? "WARDEN"
+          : e.type === "sweeper"
+            ? "SWEEPER"
+            : "NAILER",
         p.x,
         p.y + 1.05,
-        colors.danger,
-        0.24,
+        e.elite ? colors.amber : colors.danger,
+        e.elite ? 0.3 : 0.24,
       );
     }
   }
@@ -444,6 +552,20 @@ export class Renderer {
     for (const p of r.pools.projectiles.items) {
       if (!p.active) continue;
       const pos = lerpVec(p.prev, p.pos, alpha);
+      if (p.splash) {
+        const glow = c.createRadialGradient(pos.x, pos.y, 0.03, pos.x, pos.y, 0.5);
+        glow.addColorStop(0, "rgba(105,227,195,0.95)");
+        glow.addColorStop(1, "rgba(105,227,195,0)");
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(pos.x, pos.y, 0.5, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#d9fff4";
+        c.beginPath();
+        c.arc(pos.x, pos.y, 0.17, 0, Math.PI * 2);
+        c.fill();
+        return;
+      }
       c.strokeStyle = p.owner === "player" ? colors.amber : colors.danger;
       c.lineWidth = p.owner === "player" ? 0.09 : 0.08;
       c.beginPath();
@@ -476,7 +598,8 @@ export class Renderer {
         r.rig.prevAngle + angleDelta(r.rig.angle, r.rig.prevAngle) * alpha,
       c = this.ctx;
     const color = r.rig.hp <= 25 ? colors.danger : colors.teal;
-    const art = asset("rig");
+    const artKey = rigSprite(r.loadout.rig);
+    const art = artKey ? asset(artKey) : null;
     if (art) {
       const wu = art.w,
         hu = (wu * art.im.naturalHeight) / art.im.naturalWidth;
@@ -486,7 +609,7 @@ export class Renderer {
       c.fill();
       c.save();
       c.translate(p.x, p.y);
-      c.rotate(angle + Math.PI / 2);
+      c.rotate(angle);
       c.drawImage(art.im, -wu / 2, -hu / 2, wu, hu);
       c.restore();
     } else {
@@ -511,7 +634,38 @@ export class Renderer {
       c.stroke();
       c.setLineDash([]);
     }
-    this.label("WREN", p.x, p.y - 1.05, color, 0.29);
+    if (r.barrierTime > 0) {
+      const bArt = asset("fx-barrier");
+      const pulse = 0.72 + Math.sin(performance.now() / 90) * 0.18;
+      if (bArt) {
+        const wu = bArt.w,
+          hu = (wu * bArt.im.naturalHeight) / bArt.im.naturalWidth;
+        c.save();
+        c.globalAlpha = Math.min(1, pulse);
+        c.drawImage(bArt.im, p.x - wu / 2, p.y - hu * 0.62, wu, hu);
+        c.restore();
+      } else {
+        c.strokeStyle = `rgba(184,161,243,${pulse.toFixed(2)})`;
+        c.lineWidth = 0.12;
+        c.beginPath();
+        c.arc(p.x, p.y, r.rig.radius + 0.5, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }
+    if (r.empFlash > 0) {
+      const eArt = asset("fx-emp-ring");
+      const t = r.empFlash / 0.5;
+      if (eArt) {
+        const size = eArt.w * (1.5 - 0.5 * t),
+          hu = (size * eArt.im.naturalHeight) / eArt.im.naturalWidth;
+        c.save();
+        c.globalAlpha = Math.max(0, t * 0.9);
+        c.drawImage(eArt.im, p.x - size / 2, p.y - hu / 2, size, hu);
+        c.restore();
+      }
+    }
+    const rigName = (rigById[r.loadout.rig]?.name ?? "WREN").toUpperCase();
+    this.label(rigName, p.x, p.y - 1.05, color, 0.29);
   }
   private label(
     text: string,

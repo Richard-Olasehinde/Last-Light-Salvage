@@ -8,19 +8,16 @@ export type ToolId =
   | "arc-tap"
   | "foam-lance"
   | "hammer-coil";
-export type DeviceId =
-  | "sweep-drone"
-  | "guard-ring"
-  | "arc-sentry"
-  | "beacon-lance"
-  | "decoy-cell";
+export type GadgetId = "emp-pulse" | "frag-charge" | "barrier-burst";
 export type ModuleId =
   | "tether-guide"
   | "hull-plating"
   | "compact-axle"
   | "field-capacitor"
-  | "recycler";
-export type ItemId = RigId | ToolId | DeviceId | ModuleId;
+  | "recycler"
+  | "overclock"
+  | "scrap-magnet";
+export type ItemId = RigId | ToolId | GadgetId | ModuleId;
 export interface Rig {
   id: RigId;
   name: string;
@@ -39,17 +36,22 @@ export interface Tool {
   damage: number;
   interval: number;
   range: number;
+  /** Firing pattern for the manual-aim loop. */
+  pattern: "single" | "spread" | "splash";
+  pellets?: number;
+  spread?: number;
+  speed?: number;
+  splash?: number;
   note: string;
+  /** Retired from the shop but kept so old saves stay valid. */
+  retired?: boolean;
 }
-export interface Device {
-  id: DeviceId;
+export interface Gadget {
+  id: GadgetId;
   name: string;
-  slot: "A" | "B";
   cost: number;
   unlock: string;
-  damage: number;
-  interval: number;
-  range: number;
+  cooldown: number;
   note: string;
 }
 export interface Module {
@@ -107,120 +109,105 @@ export const rigs: Rig[] = [
 export const tools: Tool[] = [
   {
     id: "riveter",
-    name: "Riveter",
+    name: "Rapid Riveter",
     cost: 0,
     unlock: "Start",
     damage: 14,
-    interval: 0.48,
-    range: 6.2,
-    note: "14 damage · 0.48 s · 6.2 m · aimed shot",
+    interval: 0.38,
+    range: 6.5,
+    pattern: "single",
+    speed: 22,
+    note: "14 damage · 0.38 s · 6.5 m · fast aimed shots",
   },
   {
     id: "pulse-cutter",
-    name: "Pulse Cutter",
+    name: "Breach Shotgun",
     cost: 0,
     unlock: "LB03",
-    damage: 9,
-    interval: 0.21,
-    range: 3.8,
-    note: "9 damage · 0.21 s · 3.8 m arc · up to two",
+    damage: 6,
+    interval: 0.85,
+    range: 4.2,
+    pattern: "spread",
+    pellets: 5,
+    spread: 0.34,
+    speed: 20,
+    note: "5 pellets × 6 · 0.85 s · 4.2 m · brutal up close",
   },
   {
     id: "bolt-driver",
-    name: "Bolt Driver",
+    name: "Bolt Marksman",
     cost: 240,
-    unlock: "LB05",
-    damage: 28,
-    interval: 0.95,
-    range: 8.5,
-    note: "28 damage · 0.95 s · 8.5 m · 50% on second small target",
+    unlock: "LB06",
+    damage: 34,
+    interval: 1.05,
+    range: 11,
+    pattern: "single",
+    speed: 34,
+    note: "34 damage · 1.05 s · 11 m · punches cover lines",
   },
   {
     id: "arc-tap",
-    name: "Arc Tap",
+    name: "Arc Chain Gun",
     cost: 340,
-    unlock: "LB07",
-    damage: 18,
-    interval: 0.76,
-    range: 5.5,
-    note: "18 damage · 0.76 s · 5.5 m · one 60% chain",
+    unlock: "LB09",
+    damage: 9,
+    interval: 0.16,
+    range: 5,
+    pattern: "single",
+    speed: 24,
+    note: "9 damage · 0.16 s · 5 m · hose them down",
+  },
+  {
+    id: "hammer-coil",
+    name: "Heavy Cannon",
+    cost: 600,
+    unlock: "LB12",
+    damage: 46,
+    interval: 1.4,
+    range: 9,
+    pattern: "splash",
+    speed: 17,
+    splash: 1.7,
+    note: "46 damage · 1.4 s · 9 m · 1.7 m splash",
   },
   {
     id: "foam-lance",
     name: "Foam Lance",
     cost: 450,
-    unlock: "LB09",
+    unlock: "LB15",
     damage: 11,
     interval: 0.55,
     range: 5.2,
-    note: "11 damage · 0.55 s · 5.2 m · 1.3 s drag; 28% cap",
-  },
-  {
-    id: "hammer-coil",
-    name: "Hammer Coil",
-    cost: 600,
-    unlock: "LB12",
-    damage: 42,
-    interval: 1.35,
-    range: 4,
-    note: "42 damage · 1.35 s · 4 m pulse · small-machine stagger",
+    pattern: "single",
+    speed: 20,
+    note: "Retired field tool.",
+    retired: true,
   },
 ];
-export const devices: Device[] = [
+export const gadgets: Gadget[] = [
   {
-    id: "sweep-drone",
-    name: "Sweep Drone",
-    slot: "A",
+    id: "emp-pulse",
+    name: "EMP Pulse",
+    cost: 0,
+    unlock: "Start",
+    cooldown: 8,
+    note: "12 damage and a 1.8 s stun inside 4.5 m.",
+  },
+  {
+    id: "frag-charge",
+    name: "Frag Charge",
     cost: 0,
     unlock: "LB02",
-    damage: 8,
-    interval: 0.42,
-    range: 5,
-    note: "8 damage · 0.42 s · 5 m; 2 power",
+    cooldown: 6,
+    note: "Lobs toward your aim: 30 damage in a 1.8 m blast.",
   },
   {
-    id: "guard-ring",
-    name: "Guard Ring",
-    slot: "A",
+    id: "barrier-burst",
+    name: "Barrier Burst",
     cost: 0,
-    unlock: "LB06",
-    damage: 0,
-    interval: 0,
-    range: 0,
-    note: "20% front damage reduction; 3 s wait after three blocks",
-  },
-  {
-    id: "arc-sentry",
-    name: "Arc Sentry",
-    slot: "A",
-    cost: 330,
-    unlock: "LB08",
-    damage: 17,
-    interval: 1.6,
-    range: 2.5,
-    note: "17 damage · 1.6 s · up to three within 2.5 m",
-  },
-  {
-    id: "beacon-lance",
-    name: "Beacon Lance",
-    slot: "B",
-    cost: 0,
-    unlock: "LB09",
-    damage: 25,
-    interval: 1.1,
-    range: 7,
-    note: "25 damage · 1.1 s · 7 m; 3 power",
-  },
-  {
-    id: "decoy-cell",
-    name: "Decoy Cell",
-    slot: "B",
-    cost: 470,
-    unlock: "LB11",
-    damage: 0,
-    interval: 8,
-    range: 5,
-    note: "Draws nearby machines for 2 s every 8 s",
+    unlock: "LB07",
+    cooldown: 12,
+    note: "2.5 s of 70% damage reduction and a knockback pulse.",
   },
 ];
 export const modules: Module[] = [
@@ -230,9 +217,9 @@ export const modules: Module[] = [
     cost: 0,
     gradeTwoCost: 250,
     unlock: "LB02",
-    note: "Trims speed loss per battery by 2, then 4 points.",
-    tradeoff: "No tradeoff; one mounted module slot.",
-  },
+    note: "Retired towing hardware.",
+    tradeoff: "",
+    },
   {
     id: "hull-plating",
     name: "Hull Plating",
@@ -247,16 +234,16 @@ export const modules: Module[] = [
     name: "Compact Axle",
     cost: 240,
     gradeTwoCost: 360,
-    unlock: "LB06",
-    note: "Steering response 12%, then 20% shorter.",
-    tradeoff: "+5% contact damage while hauling.",
+    unlock: "LB09",
+    note: "Retired towing hardware.",
+    tradeoff: "",
   },
   {
     id: "field-capacitor",
     name: "Field Capacitor",
     cost: 320,
     gradeTwoCost: 480,
-    unlock: "LB08",
+    unlock: "LB06",
     note: "Dash cooldown −0.25, then −0.45 s.",
     tradeoff: "Uses the only mounted module slot.",
   },
@@ -266,16 +253,35 @@ export const modules: Module[] = [
     cost: 380,
     gradeTwoCost: 570,
     unlock: "LB10",
-    note: "First extract of every third, then second contract: +1 component.",
-    tradeoff: "Scores unchanged; uses the only mounted module slot.",
+    note: "Retired contract hardware.",
+    tradeoff: "",
+  },
+  {
+    id: "overclock",
+    name: "Overclock",
+    cost: 330,
+    gradeTwoCost: 500,
+    unlock: "LB08",
+    note: "Weapon cycles 10%, then 20% faster.",
+    tradeoff: "Uses the only mounted module slot.",
+  },
+  {
+    id: "scrap-magnet",
+    name: "Scrap Magnet",
+    cost: 280,
+    gradeTwoCost: 420,
+    unlock: "LB10",
+    note: "Pickup range +0.5, then +0.9 m.",
+    tradeoff: "Uses the only mounted module slot.",
   },
 ];
 export const recipes: Record<string, { component: Component; count: number }> =
   {
-    "foam-lance": { component: "coolant", count: 2 },
     "hammer-coil": { component: "condenser", count: 2 },
-    "decoy-cell": { component: "relay", count: 2 },
-    recycler: { component: "bearing", count: 2 },
+    "bolt-driver": { component: "coolant", count: 2 },
+    "arc-tap": { component: "relay", count: 2 },
+    "overclock": { component: "casing", count: 2 },
+    "scrap-magnet": { component: "bearing", count: 2 },
   };
 export const rigById = Object.fromEntries(rigs.map((r) => [r.id, r])) as Record<
   RigId,
@@ -284,17 +290,26 @@ export const rigById = Object.fromEntries(rigs.map((r) => [r.id, r])) as Record<
 export const toolById = Object.fromEntries(
   tools.map((t) => [t.id, t]),
 ) as Record<ToolId, Tool>;
-export const deviceById = Object.fromEntries(
-  devices.map((d) => [d.id, d]),
-) as Record<DeviceId, Device>;
+export const gadgetById = Object.fromEntries(
+  gadgets.map((g) => [g.id, g]),
+) as Record<GadgetId, Gadget>;
 export const moduleById = Object.fromEntries(
   modules.map((m) => [m.id, m]),
 ) as Record<ModuleId, Module>;
-export const itemById = Object.fromEntries(
-  [...rigs, ...tools, ...devices, ...modules].map((i) => [i.id, i]),
-) as Record<string, Rig | Tool | Device | Module>;
-export const allScrapItems = [...rigs, ...tools, ...devices, ...modules].filter(
+export const itemById = Object.fromEntries([
+  ...rigs,
+  ...tools,
+  ...gadgets,
+  ...modules,
+].map((i) => [i.id, i])) as Record<
+  string,
+  Rig | Tool | Gadget | Module
+>;
+/** Everything buyable/scrap-earning that is actually shown in the armory. */
+export const allScrapItems = [...rigs, ...tools, ...gadgets, ...modules].filter(
   (i) =>
-    i.cost > 0 ||
-    (i.id in moduleById && moduleById[i.id as ModuleId].gradeTwoCost > 0),
+    !(i as Tool).retired &&
+    !["tether-guide", "compact-axle", "recycler"].includes(i.id) &&
+    (i.cost > 0 ||
+      (i.id in moduleById && moduleById[i.id as ModuleId].gradeTwoCost > 0)),
 );

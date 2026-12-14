@@ -1,9 +1,9 @@
 import { operations, districts } from "./operations";
-import { rigs, tools, devices, modules } from "./catalog";
+import { rigs, tools, gadgets, modules } from "./catalog";
 
 export function validateContent(): string[] {
   const errors: string[] = [];
-  const ids = [...rigs, ...tools, ...devices, ...modules].map((x) => x.id);
+  const ids = [...rigs, ...tools, ...gadgets, ...modules].map((x) => x.id);
   if (new Set(ids).size !== ids.length) errors.push("Duplicate item ID");
   if (districts.length !== 5)
     errors.push("Campaign must contain five districts");

@@ -1,12 +1,11 @@
-import type { DeviceId, ModuleId, RigId, ToolId } from "../content/catalog";
+import type { GadgetId, ModuleId, RigId, ToolId } from "../content/catalog";
 import type { Component } from "../content/operations";
 
 export type Priority = "A-first" | "B-first";
 export interface Loadout {
   rig: RigId;
   tool: ToolId;
-  deviceA: DeviceId | null;
-  deviceB: DeviceId | null;
+  gadget: GadgetId | null;
   module: ModuleId | null;
   moduleGrade?: number;
   priority: Priority;
@@ -41,6 +40,8 @@ export interface Receipt {
   damageTaken: number;
   optionalPerfect: boolean;
   settledAt: number;
+  mode?: "operation" | "survival";
+  waves?: number;
 }
 export interface Checkpoint {
   operationId: string;

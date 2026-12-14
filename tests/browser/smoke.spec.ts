@@ -23,9 +23,27 @@ async function canvasData(
   page: Page,
   key: DatasetKey,
 ): Promise<string | null> {
-  return page
-    .locator("#arena-canvas")
-    .evaluate((el, k) => (el as HTMLElement).dataset[k] ?? null, key);
+  const res = await Promise.race([
+    page
+      .locator("#arena-canvas")
+      .evaluate((el, k) => (el as HTMLElement).dataset[k] ?? null, key),
+    new Promise<string>((r) => setTimeout(() => r("WATCHDOG"), 4000)),
+  ]);
+  if (res !== "WATCHDOG") return res;
+  const dump = await page
+    .evaluate(() => ({
+      screen: document.querySelector<HTMLElement>("[data-screen]")?.dataset.screen ?? null,
+      canvasCount: document.querySelectorAll("#arena-canvas").length,
+      dialogs: [...document.querySelectorAll('[role="dialog"]')].map(
+        (d) => d.id || (d.textContent ?? "").slice(0, 60),
+      ),
+      hidden: document.hidden,
+      visibility: document.visibilityState,
+      url: location.href,
+      body: (document.body.innerText ?? "").slice(0, 400),
+    }))
+    .catch((e) => "eval fail " + e.message);
+  throw new Error(`canvasData(${key}) stuck: ${JSON.stringify(dump)}`);
 }
 
 async function drive(page: Page, x: number, y: number): Promise<void> {
@@ -65,7 +83,12 @@ async function driveRoute(page: Page, points: [number, number][]): Promise<void>
  *  retries from the failure screen if the rig goes down. */
 async function combatUntil(page: Page, kills: number): Promise<void> {
   let retries = 0,
-    strafe = 0;
+    strafe = 0,
+    lastSig = "",
+    stable = 0,
+    stuckX = NaN,
+    stuckY = NaN,
+    stuckN = 0;
   for (let i = 0; i < 900; i++) {
     if (!(await page.locator("#arena-canvas").count())) {
       const retry = page.getByRole("button", { name: "Retry operation" });
@@ -81,6 +104,17 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     if (done >= kills) return;
     const ex = await canvasData(page, "enemyX");
     const ey = await canvasData(page, "enemyY");
+    const rigSig = await canvasData(page, "rigX");
+    const sig = `${done}|${ex}|${ey}|${rigSig}`;
+    if (sig === lastSig) {
+      if (++stable > 160)
+        throw new Error(
+          `combat stall i=${i} sig=${sig} rigY=${await canvasData(page, "rigY")} phase=${await canvasData(page, "phase")} obj=${await canvasData(page, "kills")}`,
+        );
+    } else {
+      stable = 0;
+      lastSig = sig;
+    }
     if (!ex || !ey) {
       await page.waitForTimeout(80);
       continue;
@@ -90,6 +124,27 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     const dx = Number(ex) - px,
       dy = Number(ey) - py,
       dist = Math.hypot(dx, dy);
+    // Wall-pin escape: if our position stops changing while trying to
+    // close distance, slide diagonally along the obstacle toward the
+    // target's axis until the rig finds a lane.
+    if (Math.abs(px - stuckX) < 0.02 && Math.abs(py - stuckY) < 0.02) {
+      if (++stuckN > 12) {
+        // Pinned on geometry: take the authored wide flank north of the
+        // partitions, then resume the fight from open ground.
+        await driveRoute(page, [
+          [18, 2.5],
+          [29, 2.5],
+        ]);
+        stuckN = 0;
+        lastSig = "";
+        stable = 0;
+        continue;
+      }
+    } else {
+      stuckN = 0;
+      stuckX = px;
+      stuckY = py;
+    }
     if (dist > 5.2 || dist < 3.0) {
       // Short directional taps so a retreating target can never stall us.
       const ax = dist > 5.2 ? Math.sign(dx) : -Math.sign(dx),

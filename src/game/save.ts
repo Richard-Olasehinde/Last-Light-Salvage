@@ -1,6 +1,5 @@
 import {
   allScrapItems,
-  deviceById,
   itemById,
   moduleById,
   recipes,
@@ -10,6 +9,7 @@ import {
 import {
   componentNames,
   districts,
+  finaleOf,
   nextOperation,
   operationById,
   operations,
@@ -29,8 +29,7 @@ const clone = <T>(v: T): T => structuredClone(v);
 export const defaultLoadout = (): Loadout => ({
   rig: "wren",
   tool: "riveter",
-  deviceA: null,
-  deviceB: null,
+  gadget: "emp-pulse",
   module: null,
   moduleGrade: 0,
   priority: "B-first",
@@ -64,7 +63,7 @@ export function freshSave(
     updatedAt: now,
     profile: { id: profileId },
     unlocks: ["LB01", "foundry"],
-    owned: ["riveter", "wren"],
+    owned: ["riveter", "wren", "emp-pulse"],
     equipped: clone(loadout),
     wallet: { scrap: 0 },
     preferences: {
@@ -173,14 +172,6 @@ function unlock(next: SaveDocument, id: string): void {
       next.equipped.moduleGrade = next.workshopGrades[id];
     } else if (!next.owned.includes(id)) {
       next.owned.push(id);
-      if (id in deviceById) {
-        next.deviceOwnership.push(id);
-        const d = deviceById[id as keyof typeof deviceById];
-        if (d.slot === "A" && !next.equipped.deviceA)
-          next.equipped.deviceA = d.id;
-        if (d.slot === "B" && !next.equipped.deviceB)
-          next.equipped.deviceB = d.id;
-      }
       if (id in toolById) next.toolOwnership.push(id);
       if (id in rigById) next.rigOwnership.push(id);
     }
@@ -254,6 +245,71 @@ export function settleExtraction(
     for (const key of receiptKeys.slice(0, -50)) delete next.receipts[key];
   return { save: next, receipt, duplicate: false };
 }
+
+/**
+ * Survival banking: waves only. Never touches operation records,
+ * unlocks, trust, first-clears or the campaign pointer — a survival
+ * haul is pure economy plus the district's wave record.
+ */
+export function settleSurvival(
+  save: SaveDocument,
+  run: RunState,
+): { save: SaveDocument; receipt: Receipt; duplicate: boolean } {
+  const id = `survival:${run.runId}`;
+  const existing = save.receipts[id];
+  if (existing) return { save, receipt: existing, duplicate: true };
+  if (run.phase !== "receiptPending")
+    throw new Error("The survival bank is not ready to settle.");
+  if (run.mode !== "survival" || !run.survival)
+    throw new Error("Not a survival run.");
+  const sv = run.survival;
+  const op = operationById[finaleOf(sv.district)];
+  if (!op) throw new Error("Unknown district finale.");
+  const next = revision(save);
+  const cleared = sv.cleared;
+  const receipt: Receipt = {
+    id,
+    runId: run.runId,
+    operationId: op.id,
+    mode: "survival",
+    waves: cleared,
+    firstClear: false,
+    baseScrap: 20 * cleared,
+    optionalScrap: run.scrapCollected,
+    component: op.component,
+    componentCount: Math.floor(cleared / 2) + run.componentCollected,
+    trust: 0,
+    cargo: run.enemies
+      .filter((e) => e.phase === "disabled")
+      .map((e) => e.id)
+      .sort(),
+    unlocks: [],
+    activeSeconds: run.activeSeconds,
+    score: campaignScore(run) + cleared * 120,
+    damageTaken: run.damageTaken,
+    optionalPerfect: run.damageTaken === 0,
+    settledAt: Date.now(),
+  };
+  next.wallet.scrap += receipt.baseScrap + receipt.optionalScrap;
+  next.components[op.component] += receipt.componentCount;
+  const prev = next.survivalRecords[sv.district] as
+    | { bestWave?: number; runs?: number; banked?: number }
+    | undefined;
+  next.survivalRecords[sv.district] = {
+    bestWave: Math.max(prev?.bestWave ?? 0, cleared),
+    runs: (prev?.runs ?? 0) + 1,
+    banked: (prev?.banked ?? 0) + receipt.baseScrap + receipt.optionalScrap,
+  };
+  next.recentTransactionIds.push(id);
+  next.recentTransactionIds = next.recentTransactionIds.slice(-200);
+  next.receipts[id] = receipt;
+  next.checkpoint = null;
+  next.activeOperation = null;
+  const receiptKeys = Object.keys(next.receipts);
+  if (receiptKeys.length > 50)
+    for (const key of receiptKeys.slice(0, -50)) delete next.receipts[key];
+  return { save: next, receipt, duplicate: false };
+}
 export function equip(
   save: SaveDocument,
   change: Partial<Loadout>,
@@ -265,10 +321,8 @@ export function equip(
     !next.owned.includes(candidate.tool)
   )
     throw new Error("Equipment is not owned.");
-  if (candidate.deviceA && !next.owned.includes(candidate.deviceA))
-    throw new Error("Device A is not owned.");
-  if (candidate.deviceB && !next.owned.includes(candidate.deviceB))
-    throw new Error("Device B is not owned.");
+  if (candidate.gadget && !next.owned.includes(candidate.gadget))
+    throw new Error("Gadget is not unlocked.");
   if (candidate.module && !next.workshopGrades[candidate.module])
     throw new Error("Module is not owned.");
   next.equipped = candidate;
@@ -320,7 +374,6 @@ export function purchase(save: SaveDocument, id: string): SaveDocument {
     next.owned.push(id);
     if (id in rigById) next.rigOwnership.push(id);
     if (id in toolById) next.toolOwnership.push(id);
-    if (id in deviceById) next.deviceOwnership.push(id);
   }
   next.recentTransactionIds.push(
     `purchase:${id}:${grade + 1}:${next.revision}`,
