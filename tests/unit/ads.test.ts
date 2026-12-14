@@ -25,7 +25,7 @@ const full: BuildFlags = {
   midgameTest: false,
   buildId: "test",
 };
-function receipt(id = "LL02", firstClear = true): Receipt {
+function receipt(id = "LB02", firstClear = true): Receipt {
   return {
     id: `extract:${id}`,
     runId: id,
@@ -33,7 +33,7 @@ function receipt(id = "LL02", firstClear = true): Receipt {
     firstClear,
     baseScrap: 110,
     optionalScrap: 0,
-    component: id === "LL15" ? "coolant" : "relay",
+    component: id === "LB09" ? "coolant" : "relay",
     componentCount: 1,
     trust: 1,
     cargo: [],
@@ -45,14 +45,14 @@ function receipt(id = "LL02", firstClear = true): Receipt {
     settledAt: 1,
   };
 }
-function saved(id = "LL02"): { save: SaveDocument; receipt: Receipt } {
+function saved(id = "LB02"): { save: SaveDocument; receipt: Receipt } {
   const save = freshSave("test");
   const r = receipt(id);
   save.lastSettledGate = r;
   save.receipts[r.id] = r;
   save.recentTransactionIds.push(r.id);
   save.adSession.activeCampaignSeconds = 720;
-  save.firstClearKeys = ["LL01"];
+  save.firstClearKeys = ["LB01"];
   save.preferences.hintsDismissed = ["tutorial-complete"];
   return { save, receipt: r };
 }
@@ -80,16 +80,12 @@ describe("rewarded baseline and targeted experiment", () => {
     expect(save.adSession.cardsShown).toBe(0);
     expect(save.wallet.scrap).toBe(165);
   });
-  it("LL02 +49/1 Relay and LL15 +139/1 Coolant", () => {
-    const a = saved("LL02");
+  it("LB02 pays +49/1 Relay and the standard reward caps at 180", () => {
+    const a = saved("LB02");
     expect(rewardFor(a.save, a.receipt, full)).toMatchObject({
       scrap: 49,
       component: "relay",
-    });
-    const b = saved("LL15");
-    expect(rewardFor(b.save, b.receipt, full)).toMatchObject({
-      scrap: 139,
-      component: "coolant",
+      label: "Watch Ad · 2× Salvage",
     });
     expect(standardReward(560)).toBe(180);
   });
@@ -101,7 +97,7 @@ describe("rewarded baseline and targeted experiment", () => {
     expect(rewardFor(save, r, full)).not.toBeNull();
     markRewardShown(save, r.id);
     save.adSession.activeCampaignSeconds = 839;
-    const second = receipt("LL03");
+    const second = { ...receipt("LB02"), id: "extract:second-run" };
     save.receipts[second.id] = second;
     expect(rewardFor(save, second, full)).toBeNull();
     save.adSession.activeCampaignSeconds = 840;
@@ -109,22 +105,22 @@ describe("rewarded baseline and targeted experiment", () => {
     save.adSession.cardsShown = 2;
     expect(rewardFor(save, second, full)).toBeNull();
   });
-  it("targeted LL15 freezes +120 scrap and 1 Coolant only behind its flag", () => {
-    const { save, receipt: r } = saved("LL15");
-    save.wallet.scrap = 330;
-    save.components.coolant = 1;
-    save.pinnedRecipe = "foam-lance";
-    save.unlocks.push("foam-lance");
+  it("targeted Decoy Cell freezes +40 scrap and 1 Relay only behind its flag", () => {
+    const { save, receipt: r } = saved("LB02");
+    save.wallet.scrap = 430;
+    save.components.relay = 1;
+    save.pinnedRecipe = "decoy-cell";
+    save.unlocks.push("decoy-cell");
     expect(rewardFor(save, r, full)).toMatchObject({
-      scrap: 139,
+      scrap: 49,
       variant: "baseline",
     });
     expect(
       rewardFor(save, r, { ...full, targetedWorkshopReward: true }),
-    ).toMatchObject({ scrap: 120, component: "coolant", variant: "targeted" });
+    ).toMatchObject({ scrap: 40, component: "relay", variant: "targeted" });
   });
   it("grants scrap and component once using the source receipt", () => {
-    const { save, receipt: r } = saved("LL02");
+    const { save, receipt: r } = saved("LB02");
     const reward = rewardFor(save, r, full)!;
     const first = grantReward(save, reward);
     expect(first.save.wallet.scrap).toBe(49);
@@ -136,8 +132,8 @@ describe("rewarded baseline and targeted experiment", () => {
 });
 
 describe("midgame boundary and callbacks", () => {
-  it("LL05 is ineligible at 719 seconds and eligible at 720; reward shown excludes it", () => {
-    const { save, receipt: r } = saved("LL05");
+  it("LB03 is ineligible at 719 seconds and eligible at 720; reward shown excludes it", () => {
+    const { save, receipt: r } = saved("LB03");
     const flags = { ...full, midgameTest: true };
     save.adSession.activeCampaignSeconds = 719;
     expect(midgameEligible(save, r, flags)).toBe(false);
@@ -147,7 +143,7 @@ describe("midgame boundary and callbacks", () => {
     expect(midgameEligible(save, r, flags)).toBe(false);
   });
   it("reserves in both cohorts, attempts once, and respects video spacing", () => {
-    const { save, receipt: r } = saved("LL05");
+    const { save, receipt: r } = saved("LB03");
     const flags = { ...full, midgameTest: true };
     expect(reserveMidgame(save, r, flags)).toBe(true);
     expect(attemptMidgame(save, r.id)).toBe(true);

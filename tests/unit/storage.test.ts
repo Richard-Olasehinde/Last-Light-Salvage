@@ -23,7 +23,7 @@ describe("save fallback", () => {
     await store.save(save);
     save.wallet.scrap = 95;
     await store.save(save);
-    data.set("local:last-light-salvage:save:v1", "{bad");
+    data.set("local:last-light-breach:save:v2", "{bad");
     const loaded = await store.load();
     expect(loaded.save.wallet.scrap).toBe(0);
     expect(loaded.warning).toContain("recovered");
@@ -52,9 +52,9 @@ describe("save fallback", () => {
   });
   it("quarantines invalid data without silently overwriting it", async () => {
     const store = new LocalStore("local");
-    data.set("local:last-light-salvage:save:v1", "{bad");
+    data.set("local:last-light-breach:save:v2", "{bad");
     const loaded = await store.load();
     expect(loaded.quarantined).toBe("{bad");
-    expect(data.get("local:last-light-salvage:save:v1")).toBe("{bad");
+    expect(data.get("local:last-light-breach:save:v2")).toBe("{bad");
   });
 });

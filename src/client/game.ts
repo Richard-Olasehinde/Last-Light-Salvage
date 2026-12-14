@@ -1,5 +1,5 @@
 import { audio } from "../audio/buses";
-import { deviceById, itemById, rigById } from "../content/catalog";
+import { deviceById, itemById } from "../content/catalog";
 import type { DeviceId, ModuleId, RigId, ToolId } from "../content/catalog";
 import { nextOperation, operationById } from "../content/operations";
 import {
@@ -33,21 +33,16 @@ import {
   type SaveStore,
 } from "../platform/storage";
 import {
-  clearTarget,
   createRun,
   dashCooldown,
   gateEligible,
-  nearestBattery,
   restoreRun,
-  speedFor,
   STEP,
   step,
-  turnResponse,
   type GameEvent,
   type RunState,
 } from "../sim/simulation";
 import { FixedClock } from "../sim/clock";
-import { dist } from "../sim/geometry";
 import { InputAdapter } from "./input";
 import { Renderer } from "./renderer";
 import * as ui from "./ui";
@@ -81,7 +76,7 @@ export class Game {
   private modalOpener: string | null = null;
   private restoreFocus: string | null = null;
   private run: RunState | null = null;
-  private preview = createRun("LL01", defaultLoadout(), 73129, "preview");
+  private preview = createRun("LB01", defaultLoadout(), 73129, "preview");
   private renderer: Renderer | null = null;
   private input: InputAdapter | null = null;
   private last = performance.now();
@@ -110,9 +105,6 @@ export class Game {
     this.root.addEventListener("click", this.click);
     this.root.addEventListener("change", this.change);
     this.root.addEventListener("keydown", this.modalKey);
-    this.root.addEventListener("pointerdown", this.pointerDown);
-    this.root.addEventListener("pointerup", this.pointerUp);
-    this.root.addEventListener("pointercancel", this.pointerUp);
     window.addEventListener("resize", this.orientation);
     document.addEventListener("visibilitychange", this.visibility);
     window.addEventListener("pagehide", this.pagehide);
@@ -165,9 +157,10 @@ export class Game {
         this.hostAds = false;
       }
     } else this.hostAds = !!platform.sdk?.ad?.requestAd;
-    this.preview.batteries.forEach((b) => (b.available = true));
-    this.preview.enemies[0].spawned = true;
-    this.preview.enemies[0].phase = "approach";
+    for (const e of this.preview.enemies.slice(0, 2)) {
+      e.spawned = true;
+      e.phase = "approach";
+    }
     this.applyPreferences();
     platform.loading(false);
     if (canAutoStart && this.freshProfile) this.autoStartFirstRun();
@@ -193,7 +186,7 @@ export class Game {
       this.render();
       return;
     }
-    this.start("LL01");
+    this.start("LB01");
   }
   private async reloadProfile(): Promise<void> {
     this.screen = "LOADING";
@@ -231,7 +224,12 @@ export class Game {
       );
     else if (this.screen === "RESULTS" || this.screen === "AD_PENDING")
       content = this.failure
-        ? ui.failure(this.failureReason, this.run?.chain.length ?? 0, this.save)
+        ? ui.failure(
+            this.failureReason,
+            this.run?.scrapCollected ?? 0,
+            this.save,
+            this.canRevive(),
+          )
         : this.receipt
           ? ui.results(this.save, this.receipt, this.reward, this.adStatus)
           : ui.home(this.save);
@@ -312,14 +310,6 @@ export class Game {
       this.renderer.focus(this.run.rig.pos);
       this.input = new InputAdapter(
         canvas,
-        () => this.run!.rig.pos,
-        (world) => {
-          const e = this.run?.enemies.find(
-            (e) =>
-              e.spawned && e.phase !== "disabled" && dist(e.pos, world) < 0.9,
-          );
-          return e?.id ?? null;
-        },
         (x, y) => this.renderer?.world(x, y) ?? { x, y },
         () => this.pause(),
       );
@@ -409,15 +399,13 @@ export class Game {
     }
     const next = this.save.lastSettledGate
       ? nextOperation(this.save.lastSettledGate.operationId)
-      : operationById.LL01;
-    const operation = id ?? (next?.implemented ? next.id : "LL01");
+      : operationById.LB01;
+    const operation = id ?? next?.id ?? "LB01";
     if (!operationById[operation]?.implemented) {
-      this.toast(
-        "This operation is authored but not implemented in milestone 01.",
-      );
+      this.toast("That breach point is not open yet.");
       return;
     }
-    if (!this.save.unlocks.includes(operation) && operation !== "LL01") {
+    if (!this.save.unlocks.includes(operation) && operation !== "LB01") {
       this.toast(`Clear the preceding operation to unlock ${operation}.`);
       return;
     }
@@ -428,7 +416,7 @@ export class Game {
     this.run = createRun(
       operation,
       this.save.equipped,
-      operation === "LL01" ? 73129 : 83129,
+      operation === "LB01" ? 73129 : 83129,
       `${operation}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     );
     this.failure = false;
@@ -449,7 +437,6 @@ export class Game {
   private pause(): void {
     if (this.screen !== "ACTIVE" || !this.run) return;
     this.input?.clear();
-    clearTarget(this.run);
     this.checkpoint(true);
     this.screen = "PAUSE";
     this.modal = "pause";
@@ -525,7 +512,7 @@ export class Game {
     this.pendingSettlement = false;
     platform.stop();
     if (
-      this.receipt.operationId === "LL01" &&
+      this.receipt.operationId === "LB01" &&
       !this.save.preferences.hintsDismissed.includes("tutorial-complete")
     ) {
       this.save.preferences.hintsDismissed.push("tutorial-complete");
@@ -606,12 +593,18 @@ export class Game {
       this.render();
     }
   }
-  private requestAd(type: "rewarded" | "midgame"): void {
+  private requestAd(type: "rewarded" | "midgame" | "revive"): void {
     if (this.adRequest && !this.adRequest.settled) return;
     if (type === "rewarded" && this.adStatus !== "shown") return;
     const reward = this.reward;
     if (type === "rewarded" && !reward) return;
-    const id = type === "rewarded" ? reward!.id : `midgame:${this.receipt!.id}`;
+    if (type === "revive" && (!this.run || this.run.reviveUsed)) return;
+    const id =
+      type === "rewarded"
+        ? reward!.id
+        : type === "revive"
+          ? `revive:${this.run!.runId}`
+          : `midgame:${this.receipt!.id}`;
     platform.stop();
     this.screen = "AD_PENDING";
     this.adStatus = "pending";
@@ -640,6 +633,10 @@ export class Game {
           this.next();
           return;
         }
+        if (type === "revive") {
+          this.reviveGrant();
+          return;
+        }
         if (!reward) return;
         this.pendingGrant = reward;
         void this.grant(reward);
@@ -648,6 +645,12 @@ export class Game {
         if (type === "midgame") {
           this.screen = "RESULTS";
           this.next();
+          return;
+        }
+        if (type === "revive") {
+          this.adStatus = "none";
+          this.screen = "RESULTS";
+          this.render();
           return;
         }
         this.adStatus = "unavailable";
@@ -693,13 +696,8 @@ export class Game {
   }
   private modalKey = (e: KeyboardEvent): void => {
     if (!this.modal && this.screen !== "AD_PENDING") return;
-    if (e.key === "Escape" && this.modal) {
-      e.preventDefault();
-      if (this.modal === "pause") this.resume();
-      else if (this.modal !== "save-pending" && this.modal !== "recovery")
-        this.closeModal();
-      return;
-    }
+    // Escape is intentionally NOT bound anywhere (docs/06: the browser
+    // keeps it for fullscreen exit). Modals close through their buttons.
     if (e.key !== "Tab") return;
     const modal = this.root.querySelector<HTMLElement>(".modal");
     if (!modal) return;
@@ -781,10 +779,9 @@ export class Game {
     else if (action === "retry-save") this.retrySave();
     else if (action === "reward") this.requestAd("rewarded");
     else if (action === "dash") this.input?.action("dash");
-    else if (action === "interact") {
-      if (this.run?.phase === "charging") this.input?.action("cancel");
-      else this.input?.action("interact");
-    } else if (action === "drop" && e.detail === 0) this.input?.action("drop");
+    else if (action === "interact") this.input?.action("interact");
+    else if (action === "gadget") this.input?.action("gadget");
+    else if (action === "revive") this.requestAd("revive");
     else if (action === "dismiss-hint") {
       const key = this.hintKey();
       if (key && !this.save.preferences.hintsDismissed.includes(key)) {
@@ -907,33 +904,45 @@ export class Game {
       void this.persist(revision(this.save));
     }
   };
-  private pointerDown = (e: PointerEvent): void => {
-    const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action="drop"]',
-    );
-    if (!target || !this.input) return;
-    target.setPointerCapture(e.pointerId);
-    target.classList.add("holding");
-    this.input.holdDrop(true);
-  };
-  private pointerUp = (e: PointerEvent): void => {
-    const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action="drop"]',
-    );
-    if (!target) return;
-    target.classList.remove("holding");
-    this.input?.holdDrop(false);
-  };
   private hintKey(): string | null {
     if (!this.run) return null;
-    if (this.run.operationId === "LL01") {
-      if (this.run.enemies.some((e) => e.phase !== "disabled"))
-        return "LL01:drive";
-      if (!this.run.chain.includes("LL01-B01")) return "LL01:hook";
-      if (this.run.chain.length === 1) return "LL01:optional";
-      return "LL01:extract";
+    if (this.run.operationId === "LB01") {
+      if (this.run.machinesDisabled === 0) return "LB01:engage";
+      if (this.run.objective.done) return "LB01:extract";
+      if (!this.run.gadgetUsed) return "LB01:gadget";
+      return null;
     }
-    return "LL02:sockets";
+    return "LB02:push";
+  }
+  private canRevive(): boolean {
+    return (
+      flags.flavor === "crazygames-full" &&
+      flags.adsEnabled &&
+      this.hostAds &&
+      !!this.run &&
+      !this.run.reviveUsed
+    );
+  }
+  private reviveGrant(): void {
+    const r = this.run;
+    if (!r || !this.failure) return;
+    r.rig.hp = Math.max(1, Math.ceil(r.rig.maxHp * 0.5));
+    r.rig.invulnerability = 1.5;
+    r.reviveUsed = true;
+    r.phase = r.objective.done ? "gate_ready" : "active";
+    r.failureReason = null;
+    this.failure = false;
+    this.failureReason = "";
+    this.screen = "ACTIVE";
+    this.modal = null;
+    this.clock.reset();
+    this.render();
+    platform.start();
+    void this.persist(setCheckpoint(this.save, r));
+    this.root
+      .querySelector<HTMLCanvasElement>("#arena-canvas")
+      ?.focus({ preventScroll: true });
+    this.toast("Field repair complete — 50% hull restored.");
   }
   private updateHud(): void {
     if (!this.run || !this.root.querySelector("#arena-canvas")) return;
@@ -943,7 +952,22 @@ export class Game {
       canvas.dataset.rigX = r.rig.pos.x.toFixed(3);
       canvas.dataset.rigY = r.rig.pos.y.toFixed(3);
       canvas.dataset.phase = r.phase;
-      canvas.dataset.cargo = String(r.chain.length);
+      canvas.dataset.kills = String(r.machinesDisabled);
+      const target = r.enemies.find(
+        (e) => e.spawned && e.phase !== "disabled",
+      );
+      if (target && this.renderer) {
+        const sp = this.renderer.screen(target.pos);
+        canvas.dataset.enemySX = sp.x.toFixed(1);
+        canvas.dataset.enemySY = sp.y.toFixed(1);
+        canvas.dataset.enemyX = target.pos.x.toFixed(3);
+        canvas.dataset.enemyY = target.pos.y.toFixed(3);
+      } else {
+        delete canvas.dataset.enemySX;
+        delete canvas.dataset.enemySY;
+        delete canvas.dataset.enemyX;
+        delete canvas.dataset.enemyY;
+      }
     }
     const set = (id: string, text: string) => {
       const el = this.root.querySelector<HTMLElement>(`#${id}`);
@@ -952,50 +976,52 @@ export class Game {
     set("objective-text", r.objective.text);
     set(
       "objective-progress",
-      r.operationId === "LL02"
-        ? `${r.objective.progress} / 2 SOCKETS`
-        : r.objective.done
-          ? "GATE A READY"
-          : "B01 REQUIRED",
+      r.objective.done
+        ? "GATE READY"
+        : `${r.machinesDisabled} / ${r.objective.total} DISABLED`,
     );
     set("hp-value", `${r.rig.hp} / ${r.rig.maxHp}`);
+    set("scrap-value", String(r.scrapCollected));
+    set("hostiles-value", String(Math.max(0, r.objective.total - r.machinesDisabled)));
+    set("kills-value", `${r.machinesDisabled} / ${r.objective.total}`);
+    set("field-scrap-value", String(r.scrapCollected));
     set(
-      "cargo-value",
-      `${r.chain.length} / ${rigById[r.loadout.rig].capacity}`,
+      "extract-value",
+      r.phase === "charging"
+        ? `HOLD ${Math.max(0, 3 - r.extraction.progress).toFixed(1)}s`
+        : gateEligible(r)
+          ? "READY — HOLD E"
+          : "LOCKED",
     );
-    set("power-value", `${r.power.total} / 5`);
-    set("speed-value", `${speedFor(r).toFixed(2)} m/s`);
-    set("turn-value", `${Math.round(turnResponse(r) * 1000)} ms`);
+    set(
+      "gadget-value",
+      r.cooldowns.gadget > 0 ? `${r.cooldowns.gadget.toFixed(1)} s` : "READY",
+    );
     set("dash-value", `${dashCooldown(r).toFixed(2)} s`);
-    for (const slot of ["A", "B"] as const) {
-      const el = this.root.querySelector<HTMLElement>(
-        `#device-${slot.toLowerCase()}`,
-      );
-      if (el) {
-        el.textContent = r.power[slot] ? "ONLINE" : "OFFLINE";
-        el.classList.toggle("online", r.power[slot]);
-      }
-    }
     const dash = this.root.querySelector<HTMLButtonElement>("#dash-btn");
     if (dash) {
       dash.disabled = r.rig.dashCooldown > 0;
       dash.querySelector("small")!.textContent =
         r.rig.dashCooldown > 0 ? `${r.rig.dashCooldown.toFixed(1)} s` : "SPACE";
     }
-    const hook = this.root.querySelector<HTMLButtonElement>("#hook-btn");
-    if (hook) {
+    const gadget = this.root.querySelector<HTMLButtonElement>("#gadget-btn");
+    if (gadget) {
+      gadget.disabled = r.cooldowns.gadget > 0;
+      gadget.querySelector("small")!.textContent =
+        r.cooldowns.gadget > 0 ? `${r.cooldowns.gadget.toFixed(1)} s` : "Q";
+    }
+    const interact = this.root.querySelector<HTMLButtonElement>("#interact-btn");
+    if (interact) {
       const gate = gateEligible(r);
-      hook.disabled = !gate && !nearestBattery(r);
-      hook.querySelector("strong")!.textContent =
+      interact.disabled = !gate && r.phase !== "charging";
+      interact.querySelector("strong")!.textContent =
         r.phase === "charging"
-          ? `Cancel ${Math.max(0, 3 - r.extraction.progress).toFixed(1)}s`
+          ? `Extracting ${Math.max(0, 3 - r.extraction.progress).toFixed(1)}s`
           : gate
             ? "Extract"
-            : "Hook";
-      hook.querySelector("small")!.textContent = gate ? "3 s HOLD" : "E";
+            : "Interact";
+      interact.querySelector("small")!.textContent = gate ? "3 s HOLD" : "E";
     }
-    const drop = this.root.querySelector<HTMLButtonElement>("#drop-btn");
-    if (drop) drop.disabled = r.chain.length === 0;
     const key = this.hintKey(),
       hint = this.root.querySelector<HTMLElement>("#hint"),
       tour = this.root.querySelector<HTMLElement>("#tour-card"),
@@ -1011,37 +1037,32 @@ export class Game {
       !this.save.preferences.hintsDismissed.includes("tour:hud");
     const guideActive = premiseActive || tourActive;
     if (tour) tour.hidden = !tourActive;
-    if (hint && key) {
-      hint.hidden =
-        guideActive || this.save.preferences.hintsDismissed.includes(key);
+    if (hint) {
+      hint.hidden = guideActive || !key ||
+        this.save.preferences.hintsDismissed.includes(`hint:${key}`);
       const hints: Record<string, [string, string, string]> = {
-        "LL01:drive": [
+        "LB01:engage": [
           "01",
-          "Drive the rig",
-          "WASD or arrows. The tool fires automatically.",
+          "Move and fire",
+          "WASD to move, mouse to aim, hold left click to fire.",
         ],
-        "LL01:hook": [
+        "LB01:gadget": [
           "02",
-          "Hook B01",
-          "Drive within 2.2 m, then press E. The first cell powers device A.",
+          "EMP Pulse",
+          "Q stuns everything within 4.5 m — use it when they close in.",
         ],
-        "LL01:optional": [
+        "LB01:extract": [
           "03",
-          "Optional B02",
-          "A second cell powers device B. The wide bypass gives you room.",
+          "Extract",
+          "All machines down? Reach the gate and hold E for 3 seconds.",
         ],
-        "LL01:extract": [
-          "04",
-          "Extract at Gate A",
-          "Enter the ring and press E. Hold position for 3 seconds.",
-        ],
-        "LL02:sockets": [
+        "LB02:push": [
           "01",
-          "Restore two sockets",
-          "Hook a cell and drive it into each ring; installation is automatic.",
+          "Clear the floor",
+          "Four hostiles this time. Cover blocks their fire — flank and extract.",
         ],
       };
-      const data = hints[key];
+      const data = key ? hints[key] : undefined;
       if (data) {
         set("hint-index", data[0]);
         set("hint-title", data[1]);
@@ -1053,26 +1074,22 @@ export class Game {
     for (const event of events) {
       if (
         [
-          "hook",
-          "drop",
-          "release",
-          "strain-warning",
-          "invalid-hook",
-          "invalid-drop",
           "enemy-disabled",
           "gate-ready",
           "extraction-start",
           "extraction-cancel",
-          "socket",
+          "extraction-complete",
+          "emp",
+          "warning",
           "defeat",
         ].includes(event.type) &&
         event.message
       )
         this.toast(
           event.message,
-          event.type === "strain-warning" || event.type === "defeat",
+          event.type === "warning" || event.type === "defeat",
         );
-      if (["hook", "release", "socket", "enemy-disabled"].includes(event.type))
+      if (["enemy-disabled", "gate-ready"].includes(event.type))
         this.checkpoint();
     }
   }
@@ -1087,6 +1104,7 @@ export class Game {
     if (active && this.run) {
       this.clock.advance(dt, () => {
         const input = this.input?.take() ?? { x: 0, y: 0 };
+        input.assist = this.save.preferences.aimAssist;
         const counted = ["active", "gate_ready", "charging"].includes(
           this.run!.phase,
         );
@@ -1133,7 +1151,7 @@ export class Game {
       this.orientationBlocked = false;
       if (resumeFirst) {
         this.pendingFirstStart = false;
-        this.start("LL01");
+        this.start("LB01");
       }
     }
     const gate = this.root.querySelector<HTMLElement>("#orientation");

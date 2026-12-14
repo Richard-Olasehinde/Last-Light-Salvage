@@ -1,22 +1,49 @@
 import { test, expect, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 
+const SAVE_KEY = "local:last-light-breach:save:v2";
+
 async function capture(page: Page, name: string): Promise<void> {
-  const path = `docs/evidence/milestone-01-${name}.png`;
+  const path = `docs/evidence/breach-${name}.png`;
   if (process.env.UPDATE_SCREENSHOTS === "1" || !existsSync(path))
     await page.screenshot({ path });
 }
 
+type DatasetKey =
+  | "rigX"
+  | "rigY"
+  | "kills"
+  | "enemyX"
+  | "enemyY"
+  | "enemySX"
+  | "enemySY"
+  | "phase";
+
+async function canvasData(
+  page: Page,
+  key: DatasetKey,
+): Promise<string | null> {
+  return page
+    .locator("#arena-canvas")
+    .evaluate((el, k) => (el as HTMLElement).dataset[k] ?? null, key);
+}
+
 async function drive(page: Page, x: number, y: number): Promise<void> {
-  let held: string[] = [];
-  for (let i = 0; i < 160; i++) {
-    const pos = await page.locator("#arena-canvas").evaluate((el) => ({
-      x: Number((el as HTMLElement).dataset.rigX),
-      y: Number((el as HTMLElement).dataset.rigY),
-    }));
-    const dx = x - pos.x,
-      dy = y - pos.y;
-    if (Math.hypot(dx, dy) < 0.35) break;
+  let held: string[] = [],
+    stuck = 0,
+    lastX = NaN,
+    lastY = NaN;
+  for (let i = 0; i < 200; i++) {
+    const px = Number(await canvasData(page, "rigX"));
+    const py = Number(await canvasData(page, "rigY"));
+    const dx = x - px,
+      dy = y - py;
+    if (Math.hypot(dx, dy) < 0.4) break;
+    if (Math.abs(px - lastX) < 0.02 && Math.abs(py - lastY) < 0.02) {
+      if (++stuck > 25) break;
+    } else stuck = 0;
+    lastX = px;
+    lastY = py;
     const keys: string[] = [];
     if (Math.abs(dx) > 0.25) keys.push(dx > 0 ? "d" : "a");
     if (Math.abs(dy) > 0.25) keys.push(dy > 0 ? "s" : "w");
@@ -26,22 +53,100 @@ async function drive(page: Page, x: number, y: number): Promise<void> {
     await page.waitForTimeout(80);
   }
   for (const k of held) await page.keyboard.up(k);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(250);
+}
+
+async function driveRoute(page: Page, points: [number, number][]): Promise<void> {
+  for (const [x, y] of points) await drive(page, x, y);
+}
+
+/** Approach the live target and shoot it until `kills` are on the board.
+ *  Keeps its distance, strafes between shots, dashes for i-frames, and
+ *  retries from the failure screen if the rig goes down. */
+async function combatUntil(page: Page, kills: number): Promise<void> {
+  let retries = 0,
+    strafe = 0;
+  for (let i = 0; i < 900; i++) {
+    if (!(await page.locator("#arena-canvas").count())) {
+      const retry = page.getByRole("button", { name: "Retry operation" });
+      if (await retry.count()) {
+        if (++retries > 2) throw new Error("Rig kept going down in combat");
+        await retry.click();
+        await page.waitForTimeout(600);
+        continue;
+      }
+      throw new Error("Arena disappeared outside of a defeat");
+    }
+    const done = Number((await canvasData(page, "kills")) ?? "0");
+    if (done >= kills) return;
+    const ex = await canvasData(page, "enemyX");
+    const ey = await canvasData(page, "enemyY");
+    if (!ex || !ey) {
+      await page.waitForTimeout(80);
+      continue;
+    }
+    const px = Number(await canvasData(page, "rigX"));
+    const py = Number(await canvasData(page, "rigY"));
+    const dx = Number(ex) - px,
+      dy = Number(ey) - py,
+      dist = Math.hypot(dx, dy);
+    if (dist > 5.2 || dist < 3.0) {
+      // Short directional taps so a retreating target can never stall us.
+      const ax = dist > 5.2 ? Math.sign(dx) : -Math.sign(dx),
+        ay = dist > 5.2 ? Math.sign(dy) : -Math.sign(dy);
+      const keys: string[] = [];
+      if (ax) keys.push(ax > 0 ? "d" : "a");
+      if (ay) keys.push(ay > 0 ? "s" : "w");
+      for (const k of keys) await page.keyboard.down(k);
+      await page.waitForTimeout(170);
+      for (const k of keys) await page.keyboard.up(k);
+      await page.waitForTimeout(40);
+      continue;
+    }
+    const sx = Number(await canvasData(page, "enemySX"));
+    const sy = Number(await canvasData(page, "enemySY"));
+    if (Number.isFinite(sx) && Number.isFinite(sy)) {
+      const box = (await page.locator("#arena-canvas").boundingBox())!;
+      await page.mouse.move(box.x + sx, box.y + sy);
+      await page.mouse.down();
+      await page.waitForTimeout(70);
+      await page.mouse.up();
+    }
+    // Strafe perpendicular to the target between shots; dash occasionally.
+    if (i % 5 === 4) {
+      strafe++;
+      const key =
+        Math.abs(dx) > Math.abs(dy)
+          ? strafe % 2
+            ? "w"
+            : "s"
+          : strafe % 2
+            ? "a"
+            : "d";
+      await page.keyboard.down(key);
+      await page.waitForTimeout(260);
+      await page.keyboard.up(key);
+      if (strafe % 6 === 0) await page.keyboard.press(" ");
+    }
+    await page.waitForTimeout(50);
+  }
+  throw new Error("Combat did not reach the required kill count");
 }
 
 async function dismissGuide(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Got it" }).click();
 }
 
-test("Fresh profile boots into LL01; guides, pause, Workshop and results carry into LL02", async ({
+test("Fresh profile boots into LB01; guides, combat, results and LB02 carry", async ({
   page,
 }) => {
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   // A new player starts inside gameplay — no landing page first.
   await expect(page.locator("#arena-canvas")).toBeVisible();
-  await expect(page.locator("#objective-text")).toContainText("Hook B01", {
+  await expect(page.locator("#objective-text")).toContainText("Disable", {
     timeout: 12000,
   });
   // First-visit premise card says what the game is, then the HUD guide.
@@ -50,70 +155,85 @@ test("Fresh profile boots into LL01; guides, pause, Workshop and results carry i
   await dismissGuide(page);
   await expect(page.locator("#tour-card")).toBeVisible();
   await dismissGuide(page);
-  await drive(page, 13, 15);
-  await expect(page.locator("#hook-btn")).toBeEnabled();
-  await page.keyboard.press("e");
-  await expect(page.locator("#cargo-value")).toContainText("1 / 2");
-  await expect(page.locator("#device-a")).toHaveText("ONLINE");
-  await page.waitForTimeout(300);
+  // Direct shooting: approach and gun down all three hostiles.
+  await combatUntil(page, 1);
+  await expect(page.locator("#kills-value")).toContainText("1 / 3");
   await capture(page, "active");
-  await drive(page, 13, 8.5);
-  await page.keyboard.press("e");
-  await expect(page.locator("#cargo-value")).toContainText("2 / 2");
-  await expect(page.locator("#device-b")).toHaveText("ONLINE");
-  await page.waitForTimeout(400);
-  await capture(page, "two-cargo");
-  await page.keyboard.press("p");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Resume" }).click();
-  for (const [x, y] of [
-    [18, 8.5],
-    [18, 2.5],
-    [29, 2.5],
-    [29, 11.5],
-    [34, 11.5],
-  ])
-    await drive(page, x, y);
-  await expect(page.locator("#hook-btn")).toContainText("Extract");
+  await combatUntil(page, 3);
+  await expect(page.locator("#objective-progress")).toContainText("GATE READY");
+  // Extract through the authored breach lane, then hold E.
+  const px = Number(await canvasData(page, "rigX"));
+  const py = Number(await canvasData(page, "rigY"));
+  if (px >= 27) await driveRoute(page, [[30.5, 11.5], [34, 11.5]]);
+  else if (py < 10)
+    await driveRoute(page, [
+      [18, 2.5],
+      [29, 2.5],
+      [29, 11.5],
+      [34, 11.5],
+    ]);
+  else
+    await driveRoute(page, [
+      [15, 15],
+      [20, 15],
+      [20, 13.2],
+      [24, 13.2],
+      [25, 11.4],
+      [29, 11.4],
+      [34, 11.5],
+    ]);
+  await expect(page.locator("#interact-btn")).toContainText("Extract");
   await page.keyboard.press("e");
   await expect(page.getByText("EXTRACTION PAID", { exact: true })).toBeVisible({
-    timeout: 12000,
+    timeout: 15000,
   });
-  // First-visit results guide, then the saved receipt.
   await expect(page.locator('[data-tour="results"]')).toBeVisible();
   await dismissGuide(page);
   await capture(page, "results");
-  const saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("local:last-light-salvage:save:v1")!),
+  const saved = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!),
+    SAVE_KEY,
   );
-  expect(saved.wallet.scrap).toBe(165);
-  expect(saved.components.bearing).toBe(1);
-  expect(saved.trust).toBe(2);
-  expect(saved.unlocks).toContain("LL02");
-  // Home appears after the first banked run, with its own first-visit guide.
+  expect(saved.wallet.scrap).toBeGreaterThanOrEqual(95);
+  expect(saved.components.bearing).toBeGreaterThanOrEqual(1);
+  expect(saved.trust).toBeGreaterThanOrEqual(1); // flawless bonus is optional
+  expect(saved.unlocks).toContain("LB02");
+  // Home after the first banked run, with its own first-visit guide.
   await page
-    .getByRole("button", { name: "Last Light Salvage home" })
+    .getByRole("button", { name: "Last Light Breach home" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "LAST LIGHT SALVAGE." }),
+    page.getByRole("heading", { name: "LAST LIGHT BREACH." }),
   ).toBeVisible();
   await expect(page.locator('[data-tour="home"]')).toBeVisible();
   await capture(page, "home");
   await dismissGuide(page);
+  // Armory opens and returns.
   await page.getByRole("button", { name: "Workshop" }).last().click();
   await expect(
-    page.getByRole("heading", { name: "Make the next run easier." }),
+    page.getByRole("heading", { name: "Kit out the next breach." }),
   ).toBeVisible();
   await expect(page.locator('[data-tour="workshop"]')).toBeVisible();
   await dismissGuide(page);
   await page.getByRole("button", { name: "Back to Home" }).click();
   await expect(
-    page.getByRole("heading", { name: "LAST LIGHT SALVAGE." }),
+    page.getByRole("heading", { name: "LAST LIGHT BREACH." }),
   ).toBeVisible();
+  // Continue into the second operation, then park back home via Pause.
   await page
-    .getByRole("button", { name: "Continue to The Side Gate" })
+    .getByRole("button", { name: "Continue to Press Line" })
     .click();
-  await expect(page.getByRole("heading", { name: "The Side Gate" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Press Line" })).toBeVisible();
+  await page.keyboard.press("p");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.keyboard.press("p");
+  await page
+    .getByRole("button", { name: "Park and return home" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "LAST LIGHT BREACH." }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -131,6 +251,8 @@ test("mobile landscape controls and portrait gate are native DOM", async ({
   // Fresh profile boots straight into the arena on landscape mobile too.
   await expect(page.locator("#arena-canvas")).toBeVisible();
   await expect(page.locator("#dash-btn")).toBeVisible();
+  await expect(page.locator("#gadget-btn")).toBeVisible();
+  await expect(page.locator("#interact-btn")).toBeVisible();
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(page.locator("#orientation")).toBeVisible();
   await page.setViewportSize({ width: 800, height: 450 });
@@ -138,7 +260,9 @@ test("mobile landscape controls and portrait gate are native DOM", async ({
   await context.close();
 });
 
-test("settings trap focus and Escape restores the opener", async ({ page }) => {
+test("settings keeps Escape unbound for the browser and restores focus on Done", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.locator("#arena-canvas")).toBeVisible();
   // Park the auto-started run so settings opens over Home, as a player reaches it.
@@ -147,20 +271,23 @@ test("settings trap focus and Escape restores the opener", async ({ page }) => {
     .getByRole("button", { name: "Park and return home" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "LAST LIGHT SALVAGE." }),
+    page.getByRole("heading", { name: "LAST LIGHT BREACH." }),
   ).toBeVisible();
   const settings = page.getByRole("button", { name: "Settings" });
   await settings.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  const first = dialog.getByRole("checkbox", { name: /Reduced motion/ });
+  const first = dialog.getByRole("checkbox", { name: /Aim assist/ });
   const last = dialog.getByRole("button", { name: "Done" });
   await expect(first).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(last).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(first).toBeFocused();
+  // Escape must NOT be bound anywhere (browser fullscreen exit keeps it).
   await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await last.click();
   await expect(dialog).toBeHidden();
   await expect(settings).toBeFocused();
 });

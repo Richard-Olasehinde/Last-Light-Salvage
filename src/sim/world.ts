@@ -1,20 +1,11 @@
 import type { Rect, Vec } from "./geometry";
-export interface BatterySeed {
-  id: string;
-  pos: Vec;
-  optional: boolean;
-  available: boolean;
-}
+
+export type EnemyType = "sweeper" | "riveter";
 export interface SpawnSeed {
   id: string;
   pos: Vec;
   at: number;
-  type: "sweeper";
-}
-export interface SocketSeed {
-  id: string;
-  pos: Vec;
-  label: string;
+  type: EnemyType;
 }
 export interface Arena {
   width: number;
@@ -22,9 +13,7 @@ export interface Arena {
   walls: Rect[];
   start: Vec;
   gate: { id: string; label: string; pos: Vec; radius: number };
-  batteries: BatterySeed[];
   spawns: SpawnSeed[];
-  sockets: SocketSeed[];
   routes: {
     id: string;
     label: string;
@@ -40,7 +29,7 @@ const wall = (
   h: number,
 ): Rect => ({ id, x, y, w, h });
 export const arenas: Record<string, Arena> = {
-  LL01: {
+  LB01: {
     width: 42,
     height: 28,
     start: { x: 8, y: 19 },
@@ -57,29 +46,20 @@ export const arenas: Record<string, Arena> = {
       wall("partition-right-bottom", 26, 12.6, 1.1, 11.4),
       wall("dogleg", 24, 14.4, 0.8, 2.2),
       wall("pocket-divider", 9, 5, 1, 3),
-    ],
-    batteries: [
-      {
-        id: "LL01-B01",
-        pos: { x: 13, y: 15 },
-        optional: false,
-        available: false,
-      },
-      {
-        id: "LL01-B02",
-        pos: { x: 13, y: 8 },
-        optional: true,
-        available: false,
-      },
+      wall("cover-west", 13.6, 11.4, 2.6, 1.1),
+      wall("crate-north", 15, 6.2, 1.6, 1.6),
+      wall("crate-east", 28.4, 9.4, 1.5, 1.5),
+      wall("cover-south", 30.6, 17.2, 2.4, 1.2),
     ],
     spawns: [
-      { id: "LL01-M01", pos: { x: 16, y: 19 }, at: 0.6, type: "sweeper" },
+      { id: "LB01-M01", pos: { x: 16.5, y: 19 }, at: 0.6, type: "sweeper" },
+      { id: "LB01-M02", pos: { x: 30, y: 13.4 }, at: 2, type: "sweeper" },
+      { id: "LB01-M03", pos: { x: 30.5, y: 6.6 }, at: 3.4, type: "riveter" },
     ],
-    sockets: [],
     routes: [
       {
         id: "wide",
-        label: "WIDE BYPASS",
+        label: "WIDE FLANK",
         kind: "wide",
         points: [
           { x: 15, y: 15 },
@@ -92,7 +72,7 @@ export const arenas: Record<string, Arena> = {
       },
       {
         id: "short",
-        label: "SERVICE GAP",
+        label: "BREACH LANE",
         kind: "short",
         points: [
           { x: 15, y: 15 },
@@ -106,7 +86,7 @@ export const arenas: Record<string, Arena> = {
       },
     ],
   },
-  LL02: {
+  LB02: {
     width: 42,
     height: 28,
     start: { x: 7, y: 21 },
@@ -122,34 +102,20 @@ export const arenas: Record<string, Arena> = {
       wall("lock-right-top", 24, 4, 1.1, 4),
       wall("lock-right-bottom", 24, 10.5, 1.1, 13.5),
       wall("pocket-divider", 9, 5, 1, 3),
-    ],
-    batteries: [
-      {
-        id: "LL02-B01",
-        pos: { x: 10, y: 15 },
-        optional: false,
-        available: true,
-      },
-      {
-        id: "LL02-B02",
-        pos: { x: 30, y: 9 },
-        optional: false,
-        available: true,
-      },
-      { id: "LL02-B03", pos: { x: 13, y: 7 }, optional: true, available: true },
+      wall("cover-west", 14.4, 13.2, 2.4, 1.1),
+      wall("crate-north", 27.6, 6.8, 1.6, 1.6),
+      wall("cover-south", 30.4, 16.6, 2.2, 1.2),
     ],
     spawns: [
-      { id: "LL02-M01", pos: { x: 13, y: 20 }, at: 0.6, type: "sweeper" },
-      { id: "LL02-M02", pos: { x: 30, y: 13 }, at: 2, type: "sweeper" },
-    ],
-    sockets: [
-      { id: "socket-north", pos: { x: 13, y: 10 }, label: "SOCKET 01" },
-      { id: "socket-south", pos: { x: 30, y: 17 }, label: "SOCKET 02" },
+      { id: "LB02-M01", pos: { x: 13, y: 20 }, at: 0.6, type: "sweeper" },
+      { id: "LB02-M02", pos: { x: 30, y: 13 }, at: 1.8, type: "sweeper" },
+      { id: "LB02-M03", pos: { x: 22.5, y: 6.4 }, at: 3, type: "riveter" },
+      { id: "LB02-M04", pos: { x: 33, y: 19.4 }, at: 4.2, type: "riveter" },
     ],
     routes: [
       {
         id: "wide",
-        label: "WIDE BYPASS",
+        label: "WIDE FLANK",
         kind: "wide",
         points: [
           { x: 10, y: 15 },
@@ -161,7 +127,7 @@ export const arenas: Record<string, Arena> = {
       },
       {
         id: "short",
-        label: "SERVICE GAP",
+        label: "BREACH LANE",
         kind: "short",
         points: [
           { x: 10, y: 15 },

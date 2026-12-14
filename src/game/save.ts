@@ -19,12 +19,11 @@ import type { AdSession, Loadout, Receipt, SaveDocument } from "./types";
 import {
   campaignScore,
   checkpointState,
-  optionalDelivered,
   type RunState,
 } from "../sim/simulation";
 
-export const SCHEMA_VERSION = 1;
-export const SAVE_KEY = "last-light-salvage:save:v1";
+export const SCHEMA_VERSION = 2;
+export const SAVE_KEY = "last-light-breach:save:v2";
 export const SESSION_INACTIVITY = 30 * 60 * 1000;
 const clone = <T>(v: T): T => structuredClone(v);
 export const defaultLoadout = (): Loadout => ({
@@ -64,11 +63,12 @@ export function freshSave(
     revision: 0,
     updatedAt: now,
     profile: { id: profileId },
-    unlocks: ["LL01", "foundry"],
+    unlocks: ["LB01", "foundry"],
     owned: ["riveter", "wren"],
     equipped: clone(loadout),
     wallet: { scrap: 0 },
     preferences: {
+      aimAssist: false,
       reducedMotion: false,
       reducedEffects: false,
       musicMuted: false,
@@ -97,7 +97,6 @@ export function freshSave(
       condenser: 0,
       "legendary-core": 0,
     },
-    batteryClaims: {},
     receipts: {},
     rigOwnership: ["wren"],
     toolOwnership: ["riveter"],
@@ -202,9 +201,7 @@ export function settleExtraction(
   if (!op) throw new Error("Unknown operation.");
   const next = revision(save),
     firstClear = !next.firstClearKeys.includes(op.id),
-    optional = optionalDelivered(run),
-    perfect =
-      optional.length > 0 && !run.optionalDropped && run.damageTaken === 0;
+    perfect = run.damageTaken === 0 && run.machinesDisabled > 0;
   const perfectNew =
     perfect && !(next.operations[op.id] as { perfect?: boolean }).perfect;
   const receipt: Receipt = {
@@ -213,11 +210,14 @@ export function settleExtraction(
     operationId: op.id,
     firstClear,
     baseScrap: firstClear ? op.baseScrap : Math.floor(op.baseScrap * 0.45),
-    optionalScrap: optional.length * 70,
+    optionalScrap: run.scrapCollected,
     component: op.component,
-    componentCount: 1,
+    componentCount: 1 + run.componentCollected,
     trust: (firstClear ? 1 : 0) + (perfectNew ? 1 : 0),
-    cargo: run.chain.slice().sort(),
+    cargo: run.enemies
+      .filter((e) => e.phase === "disabled")
+      .map((e) => e.id)
+      .sort(),
     unlocks: [],
     activeSeconds: run.activeSeconds,
     score: campaignScore(run),
@@ -226,7 +226,7 @@ export function settleExtraction(
     settledAt: Date.now(),
   };
   next.wallet.scrap += receipt.baseScrap + receipt.optionalScrap;
-  next.components[op.component] += 1;
+  next.components[op.component] += receipt.componentCount;
   next.trust += receipt.trust;
   next.districts[op.district].trust += receipt.trust;
   const record = next.operations[op.id];
@@ -243,8 +243,6 @@ export function settleExtraction(
     const following = nextOperation(op.id);
     if (following) unlock(next, following.id);
   }
-  for (const id of run.chain)
-    next.batteryClaims[`${run.runId}:${id}`] = receipt.id;
   next.recentTransactionIds.push(id);
   next.recentTransactionIds = next.recentTransactionIds.slice(-200);
   next.receipts[id] = receipt;
@@ -295,7 +293,7 @@ export function purchase(save: SaveDocument, id: string): SaveDocument {
   if (module && grade >= 2) throw new Error("Maximum grade reached.");
   if (!module && next.owned.includes(id)) throw new Error("Already owned.");
   if (next.wallet.scrap < price) throw new Error("Insufficient scrap.");
-  if (module && grade === 1 && next.firstClearKeys.includes("LL15")) {
+  if (module && grade === 1 && next.firstClearKeys.includes("LB09")) {
     const component = Object.keys(componentNames).find(
       (k) => k !== "legendary-core" && next.components[k as Component] > 0,
     ) as Component | undefined;
@@ -304,7 +302,7 @@ export function purchase(save: SaveDocument, id: string): SaveDocument {
     next.components[component]--;
   }
   const recipe = recipes[id];
-  if (recipe && next.firstClearKeys.includes("LL15")) {
+  if (recipe && next.firstClearKeys.includes("LB09")) {
     if (next.components[recipe.component] < recipe.count)
       throw new Error(
         `Needs ${recipe.count} ${componentNames[recipe.component]}.`,
@@ -390,6 +388,28 @@ export function migrate(value: unknown): SaveDocument {
   const raw = value as Record<string, unknown>;
   const version = raw.schemaVersion ?? raw.version;
   if (version === SCHEMA_VERSION) return validateSave(value);
+  if (version === 1 || version === "1") {
+    const profile = raw.profile as { id?: unknown } | undefined;
+    const base = freshSave(
+      typeof profile?.id === "string" ? profile.id : undefined,
+    );
+    const wallet = raw.wallet as { scrap?: unknown } | undefined;
+    if (wallet && Number.isInteger(wallet.scrap) && Number(wallet.scrap) >= 0)
+      base.wallet.scrap = Number(wallet.scrap);
+    const prefs = raw.preferences as Record<string, unknown> | undefined;
+    if (prefs)
+      for (const key of ["reducedMotion", "reducedEffects", "musicMuted", "soundMuted", "masterMuted", "leftHanded"] as const)
+        if (typeof prefs[key] === "boolean") base.preferences[key] = prefs[key] as boolean;
+    if (Array.isArray(raw.owned))
+      base.owned = [
+        ...new Set([
+          ...base.owned,
+          ...raw.owned.filter((x): x is string => typeof x === "string" && !!itemById[x]),
+        ]),
+      ].sort();
+    base.reserved = { legacy: raw };
+    return validateSave(base);
+  }
   if (version === 0 || version === "0") {
     const base = freshSave(
       typeof raw.profileId === "string" ? raw.profileId : undefined,

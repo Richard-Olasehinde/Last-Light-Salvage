@@ -12,6 +12,7 @@ export interface Loadout {
   priority: Priority;
 }
 export interface Preferences {
+  aimAssist: boolean;
   reducedMotion: boolean;
   reducedEffects: boolean;
   musicMuted: boolean;
@@ -68,7 +69,6 @@ export interface SaveDocument {
   trust: number;
   loadouts: [Loadout, Loadout, Loadout];
   components: Record<Component, number>;
-  batteryClaims: Record<string, string>;
   receipts: Record<string, Receipt>;
   rigOwnership: string[];
   toolOwnership: string[];

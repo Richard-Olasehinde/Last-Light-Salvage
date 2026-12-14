@@ -1,7 +1,7 @@
 {
-  "title": "Last Light Salvage",
+  "title": "Last Light: Breach",
   "version": 1,
-  "productionStatus": "pending-google-flow",
+  "productionStatus": "in-production",
   "assets": [],
-  "notes": "No production art, VFX or audio is represented as approved. Native collision geometry and interface labels are engineering aids only. Temporary silence is intentional."
+  "notes": "Batch production in progress per docs/05. Native collision geometry and interface labels are engineering aids only. Audio lands in the final Flow batch."
 }

@@ -1,25 +1,28 @@
-import { clamp, length, normalize, type Vec } from "../sim/geometry";
+import { clamp, normalize, type Vec } from "../sim/geometry";
 import type { Input } from "../sim/simulation";
 
+/**
+ * Twin-stick style input: WASD/arrows move, the pointer aims, left click
+ * (or right-half touch) fires, Space dashes, Q/F fires the gadget,
+ * E interacts, P pauses. Escape is deliberately NEVER bound — the browser
+ * keeps it for fullscreen exit (docs/06 pre-submission gate).
+ * All pointer holds clear on pointercancel / lostpointercapture / blur.
+ */
 export class InputAdapter {
   private keys = new Set<string>();
   private vector: Vec = { x: 0, y: 0 };
   private dash = false;
   private interact = false;
-  private drop = false;
-  private cancel = false;
-  private target: string | null | undefined;
+  private gadget = false;
+  private fire = false;
+  private aimWorld: Vec | null = null;
   private active = false;
   private pointer: number | null = null;
   private origin: Vec = { x: 0, y: 0 };
-  private mouse = false;
-  private dropTimer: ReturnType<typeof setTimeout> | undefined;
   private stick: HTMLElement | null;
   private knob: HTMLElement | null;
   constructor(
     private canvas: HTMLCanvasElement,
-    private getRig: () => Vec,
-    private getTarget: (world: Vec) => string | null,
     private toWorld: (x: number, y: number) => Vec,
     private onPause: () => void,
   ) {
@@ -31,7 +34,8 @@ export class InputAdapter {
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointermove", this.pointerMove);
     canvas.addEventListener("pointerup", this.pointerUp);
-    canvas.addEventListener("pointercancel", this.pointerCancel);
+    canvas.addEventListener("pointercancel", this.pointerRelease);
+    canvas.addEventListener("lostpointercapture", this.pointerRelease);
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   }
   setActive(active: boolean): void {
@@ -59,24 +63,19 @@ export class InputAdapter {
         " ",
         "e",
         "q",
+        "f",
         "p",
-        "escape",
-        "c",
       ].includes(key)
     ) {
       if (e.target instanceof HTMLButtonElement && key === " ") return;
       e.preventDefault();
     }
-    if (key === "p" || key === "escape") {
+    if (key === "p") {
       if (!e.repeat) this.onPause();
       return;
     }
-    if (key === "c") {
-      this.cancel = true;
-      return;
-    }
     if (key === "e" && !e.repeat) this.interact = true;
-    if (key === "q" && !e.repeat) this.drop = true;
+    if ((key === "q" || key === "f") && !e.repeat) this.gadget = true;
     if (key === " " && !e.repeat) this.dash = true;
     this.keys.add(key);
   };
@@ -92,12 +91,10 @@ export class InputAdapter {
     this.pointer = e.pointerId;
     this.canvas.setPointerCapture(e.pointerId);
     if (e.pointerType === "mouse") {
-      this.mouse = true;
-      if (e.button === 2) {
-        this.target = this.getTarget(this.toWorld(x, y));
-        return;
+      if (e.button === 0) {
+        this.aimWorld = this.toWorld(x, y);
+        this.fire = true;
       }
-      this.updateMouse(x, y);
       return;
     }
     if (x < rect.width * 0.5) {
@@ -109,45 +106,46 @@ export class InputAdapter {
       }
       this.updateStick(x, y);
     } else {
-      this.target = this.getTarget(this.toWorld(x, y));
+      this.aimWorld = this.toWorld(x, y);
+      this.fire = true;
     }
   };
   private pointerMove = (e: PointerEvent): void => {
-    if (!this.active || this.pointer !== e.pointerId) return;
+    if (!this.active) return;
     const rect = this.canvas.getBoundingClientRect(),
       x = e.clientX - rect.left,
       y = e.clientY - rect.top;
-    if (this.mouse && e.buttons === 1) this.updateMouse(x, y);
-    else if (!this.mouse && this.stick && !this.stick.hidden)
-      this.updateStick(x, y);
+    if (e.pointerType === "mouse") {
+      this.aimWorld = this.toWorld(x, y);
+      return;
+    }
+    if (this.pointer !== e.pointerId) return;
+    if (this.stick && !this.stick.hidden) this.updateStick(x, y);
+    else this.aimWorld = this.toWorld(x, y);
   };
   private pointerUp = (e: PointerEvent): void => {
     if (this.pointer !== e.pointerId) return;
+    this.pointerRelease();
+  };
+  /** Clears only pointer-held state — keyboard drive survives a click release. */
+  private pointerRelease = (): void => {
     this.pointer = null;
-    this.mouse = false;
+    this.fire = false;
     this.vector = { x: 0, y: 0 };
     if (this.stick) this.stick.hidden = true;
     if (this.knob) this.knob.style.transform = "translate(-50%,-50%)";
   };
-  private pointerCancel = (): void => {
-    this.clear();
-  };
-  private updateMouse(x: number, y: number): void {
-    const world = this.toWorld(x, y),
-      delta = { x: world.x - this.getRig().x, y: world.y - this.getRig().y };
-    this.vector = length(delta) > 0.15 ? normalize(delta) : { x: 0, y: 0 };
-  }
   private updateStick(x: number, y: number): void {
     const dx = x - this.origin.x,
-      dy = y - this.origin.y,
-      d = Math.hypot(dx, dy);
+      dy = y - this.origin.y;
+    const d = Math.hypot(dx, dy);
     const magnitude = d < 48 * 0.12 ? 0 : clamp(d / 48, 0, 1);
     this.vector =
       d > 0
         ? { x: (dx / d) * magnitude, y: (dy / d) * magnitude }
         : { x: 0, y: 0 };
     if (this.knob)
-      this.knob.style.transform = `translate(-50%,-50%) translate(${(dx / d) * 48 * magnitude || 0}px,${(dy / d) * 48 * magnitude || 0}px)`;
+      this.knob.style.transform = `translate(-50%,-50%) translate(${(dx / d) * 48 * magnitude || 0}px, ${(dy / d) * 48 * magnitude || 0}px)`;
   }
   take(): Input {
     let x = 0,
@@ -163,17 +161,15 @@ export class InputAdapter {
     const input: Input = {
       x: this.vector.x,
       y: this.vector.y,
+      aim: this.aimWorld ?? undefined,
+      fire: this.fire,
       dash: this.dash,
       interact: this.interact,
-      drop: this.drop,
-      cancel: this.cancel,
-      target: this.target,
+      gadget: this.gadget,
     };
     this.dash = false;
     this.interact = false;
-    this.drop = false;
-    this.cancel = false;
-    this.target = undefined;
+    this.gadget = false;
     const driving = [
       "w",
       "a",
@@ -184,41 +180,23 @@ export class InputAdapter {
       "arrowleft",
       "arrowright",
     ].some((key) => this.keys.has(key));
-    if (!driving && !this.mouse && this.pointer === null)
-      this.vector = { x: 0, y: 0 };
+    if (!driving && this.pointer === null) this.vector = { x: 0, y: 0 };
     return input;
   }
-  action(action: "dash" | "interact" | "drop" | "cancel"): void {
+  action(action: "dash" | "interact" | "gadget"): void {
     if (!this.active) return;
     if (action === "dash") this.dash = true;
-    if (action === "interact") this.interact = true;
-    if (action === "drop") this.drop = true;
-    if (action === "cancel") this.cancel = true;
-  }
-  holdDrop(start: boolean): void {
-    if (!this.active || !start) {
-      if (this.dropTimer) clearTimeout(this.dropTimer);
-      this.dropTimer = undefined;
-      return;
-    }
-    if (this.dropTimer) clearTimeout(this.dropTimer);
-    this.dropTimer = setTimeout(() => {
-      this.drop = true;
-      this.dropTimer = undefined;
-    }, 180);
+    else if (action === "interact") this.interact = true;
+    else this.gadget = true;
   }
   clear = (): void => {
     this.keys.clear();
     this.vector = { x: 0, y: 0 };
     this.dash = false;
     this.interact = false;
-    this.drop = false;
-    this.cancel = false;
-    this.target = undefined;
+    this.gadget = false;
+    this.fire = false;
     this.pointer = null;
-    this.mouse = false;
-    if (this.dropTimer) clearTimeout(this.dropTimer);
-    this.dropTimer = undefined;
     if (this.stick) this.stick.hidden = true;
     if (this.knob) this.knob.style.transform = "translate(-50%,-50%)";
   };
@@ -230,6 +208,7 @@ export class InputAdapter {
     this.canvas.removeEventListener("pointerdown", this.pointerDown);
     this.canvas.removeEventListener("pointermove", this.pointerMove);
     this.canvas.removeEventListener("pointerup", this.pointerUp);
-    this.canvas.removeEventListener("pointercancel", this.pointerCancel);
+    this.canvas.removeEventListener("pointercancel", this.pointerRelease);
+    this.canvas.removeEventListener("lostpointercapture", this.pointerRelease);
   }
 }

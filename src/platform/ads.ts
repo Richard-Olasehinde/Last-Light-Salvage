@@ -1,6 +1,5 @@
 import { itemById, recipes } from "../content/catalog";
 import {
-  componentNames,
   midgameOperations,
   operationById,
   operations,
@@ -41,7 +40,7 @@ export function rewardFor(
     !hostEligible ||
     !savedReceipt(save, receipt.id) ||
     !receipt.firstClear ||
-    receipt.operationId === "LL01"
+    receipt.operationId === "LB01"
   )
     return null;
   const op = operationById[receipt.operationId];
@@ -67,7 +66,7 @@ export function rewardFor(
     scrap: standardReward(op.baseScrap),
     component: op.component,
     variant: "baseline" as const,
-    label: `Watch ad · Get +${standardReward(op.baseScrap)} scrap and 1 ${componentNames[op.component]}`,
+    label: "Watch Ad · 2× Salvage",
   };
   if (flags.targetedWorkshopReward && save.pinnedRecipe) {
     const recipe = recipes[save.pinnedRecipe],
@@ -87,7 +86,7 @@ export function rewardFor(
           scrap: scrapGap,
           variant: "targeted",
           recipe: save.pinnedRecipe,
-          label: `Watch ad · Get +${scrapGap} scrap and 1 ${componentNames[op.component]}`,
+          label: "Watch Ad · 2× Salvage",
         };
     }
   }
@@ -122,7 +121,7 @@ export function midgameEligible(
   const session = save.adSession;
   const tutorial =
     save.preferences.hintsDismissed.includes("tutorial-complete") ||
-    save.firstClearKeys.includes("LL01");
+    save.firstClearKeys.includes("LB01");
   if (
     !tutorial ||
     session.activeCampaignSeconds < 720 ||
@@ -187,7 +186,7 @@ export class AdRequest {
   requestId: string;
   private timer: ReturnType<typeof setTimeout> | undefined;
   constructor(
-    public type: "rewarded" | "midgame",
+    public type: "rewarded" | "midgame" | "revive",
     requestId: string,
     private sdk: SDK | undefined,
     private onState: (state: AdState) => void,
@@ -213,7 +212,10 @@ export class AdRequest {
       adError: (error) => this.error(error),
     };
     try {
-      this.sdk.ad.requestAd(this.type, callbacks);
+      this.sdk.ad.requestAd(
+        this.type === "revive" ? "rewarded" : this.type,
+        callbacks,
+      );
     } catch (error) {
       this.error(error);
     }

@@ -6,7 +6,7 @@ import {
   operationById,
   operations,
 } from "../content/operations";
-import { devices, itemById, modules, rigs, tools } from "../content/catalog";
+import { itemById, modules, rigs, tools, toolById } from "../content/catalog";
 import type { Receipt, SaveDocument } from "../game/types";
 import type { RunState } from "../sim/simulation";
 import type { Reward } from "../platform/ads";
@@ -54,36 +54,36 @@ export function shell(
   screen: string,
 ): string {
   const eng = engineeringFlavor();
-  return `<div class="shell"><header class="topbar" data-screen="${screen}"><button class="brand" data-action="home" aria-label="Last Light Salvage home"><span>LAST LIGHT<br><strong>SALVAGE</strong></span></button><div class="top-right"><button class="icon-button" data-action="settings" aria-label="Settings"><svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="icon-button" data-action="help" aria-label="Help">${icon("?")}</button></div></header><main id="main">${content}</main>${eng ? `<footer class="footer"><span><i></i> ${esc(persistence)}</span>${flags.flavor === "qa" ? `<span>BUILD ${esc(flags.buildId)} <b>·</b> SAVE v${save.schemaVersion}</span>` : ""}<span>${flags.flavor === "crazygames-full" ? "FULL / FLAGS" : flags.flavor === "crazygames-basic" ? "BASIC / NO ADS" : flags.flavor === "qa" ? "QA / NO LIVE ADS" : "LOCAL / NO ADS"}</span></footer>` : ""}<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div><div id="orientation" class="orientation" hidden><div class="orientation-card"><span class="eyebrow">LANDSCAPE REQUIRED</span><h2>Give the city some room.</h2><p>Rotate your device to landscape. The run is safely paused.</p><span class="rotate-symbol" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span></div></div></div>`;
+  return `<div class="shell"><header class="topbar" data-screen="${screen}"><button class="brand" data-action="home" aria-label="Last Light Breach home"><span>LAST LIGHT<br><strong>BREACH</strong></span></button><div class="top-right"><button class="icon-button" data-action="settings" aria-label="Settings"><svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="icon-button" data-action="help" aria-label="Help">${icon("?")}</button></div></header><main id="main">${content}</main>${eng ? `<footer class="footer"><span><i></i> ${esc(persistence)}</span>${flags.flavor === "qa" ? `<span>BUILD ${esc(flags.buildId)} <b>·</b> SAVE v${save.schemaVersion}</span>` : ""}<span>${flags.flavor === "crazygames-full" ? "FULL / ADS ON" : flags.flavor === "crazygames-basic" ? "BASIC / NO ADS" : flags.flavor === "qa" ? "QA / NO LIVE ADS" : "LOCAL / NO ADS"}</span></footer>` : ""}<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div><div id="orientation" class="orientation" hidden><div class="orientation-card"><span class="eyebrow">LANDSCAPE REQUIRED</span><h2>Give the city some room.</h2><p>Rotate your device to landscape. The run is safely paused.</p><span class="rotate-symbol" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span></div></div></div>`;
 }
 export function home(save: SaveDocument): string {
   const parked = save.checkpoint;
   const next = save.lastSettledGate
     ? nextOperation(save.lastSettledGate.operationId)
-    : operationById.LL01;
+    : operationById.LB01;
   const op = parked
     ? operationById[parked.operationId]
-    : (next ?? operationById.LL01);
+    : (next ?? operationById.LB01);
   const eng = engineeringFlavor();
-  const mapIsPrimary = !!save.lastSettledGate && !next?.implemented && !parked;
+  const mapIsPrimary = !!save.lastSettledGate && !next && !parked;
   const label = parked
-    ? "Continue recovery"
-    : save.lastSettledGate && next?.implemented
+    ? "Continue run"
+    : save.lastSettledGate && next
       ? `Continue to ${next.name}`
       : save.lastSettledGate
         ? "Open district map"
-        : "Start recovery";
+        : "Deploy";
   const homeCoach = coach(save, "home", "This is your base.", [
-    ["Play", "start or continue your current job"],
-    ["Map", "replay any cleared job"],
-    ["Workshop", "spend scrap on rigs and tools"],
-    ["Keys", "WASD drive · E hook · Space dash"],
+    ["Play", "deploy or continue your current breach"],
+    ["Map", "replay any cleared operation"],
+    ["Workshop", "spend scrap on rigs and weapons"],
+    ["Keys", "WASD move · mouse aims · click fires"],
   ]);
-  return `<section class="home"><div class="home-copy"><div class="eyebrow"><i></i> CITY RECOVERY</div><h1>LAST LIGHT<br><span>SALVAGE.</span></h1><p class="home-lede">Hook live cells, tow them to the gates, and bring five districts back online.</p>${homeCoach}<div class="mission-card"><div class="mission-card-top"><span>${esc(districtById[op.district].name.toUpperCase())} <b>/</b> OPERATION ${op.id.slice(-2)}</span>${eng ? `<span class="tag">${op.implemented ? "PLAYABLE" : "PLANNED"}</span>` : ""}</div><h2>${esc(op.name)}</h2><p>${esc(op.objective)}</p><div class="mission-meta"><span>01–02 CELLS</span><span>WREN / STARTER RIG</span><span>${op.baseScrap}+ SCRAP</span></div></div><div class="home-actions">${button(
+  return `<section class="home"><div class="home-copy"><div class="eyebrow"><i></i> CITY BREACH</div><h1>LAST LIGHT<br><span>BREACH.</span></h1><p class="home-lede">Aim, dash and gun through the machines of five shuttered districts — then extract the salvage.</p>${homeCoach}<div class="mission-card"><div class="mission-card-top"><span>${esc(districtById[op.district].name.toUpperCase())} <b>/</b> OPERATION ${op.id.slice(-2)}</span>${eng ? `<span class="tag">PLAYABLE</span>` : ""}</div><h2>${esc(op.name)}</h2><p>${esc(op.objective)}</p><div class="mission-meta"><span>03–04 HOSTILES</span><span>WREN / BREACH FRAME</span><span>${op.baseScrap}+ SCRAP</span></div></div><div class="home-actions">${button(
     mapIsPrimary ? "map" : "start",
     `${label}`,
     "button primary",
-  )}${mapIsPrimary ? "" : button("map", `District map`, "button secondary")}${button("workshop", `Workshop`, "button secondary")}</div><div class="home-controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> DRIVE</span><span><kbd>E</kbd> HOOK / EXTRACT</span><span><kbd>SPACE</kbd> DASH</span></div></div><div class="home-visual"><div class="visual-heading"><span><i></i> THE WREN</span><span>BALANCED FRAME</span></div><div class="rig-showcase"><div class="rig-showcase-art" role="img" aria-label="Wren salvage rig, top-down view"></div></div><div class="rig-stats"><div><span>HULL</span><strong>100</strong></div><div><span>SPEED</span><strong>6.4 M/S</strong></div><div><span>TOW</span><strong>2 CELLS</strong></div></div><div class="decision"><div><span class="eyebrow">THE CARGO DECISION</span><h3>More power. Less room.</h3><p>One cell fits the tight gap. Two wake more tools, but your turns widen.</p></div><div class="decision-values"><div><strong>01</strong><span>CELL · LIGHT AND QUICK</span></div><div><strong>02</strong><span>CELLS · POWERED AND WIDE</span></div></div></div></div></section>`;
+  )}${mapIsPrimary ? "" : button("map", `District map`, "button secondary")}${button("workshop", `Workshop`, "button secondary")}</div><div class="home-controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><span><kbd>MOUSE</kbd> AIM · <kbd>LMB</kbd> FIRE</span><span><kbd>SPACE</kbd> DASH</span><span><kbd>Q</kbd> EMP</span><span><kbd>E</kbd> EXTRACT</span></div></div><div class="home-visual"><div class="visual-heading"><span><i></i> THE WREN</span><span>BREACH FRAME</span></div><div class="rig-showcase"><div class="rig-showcase-art" role="img" aria-label="Wren breach rig, top-down view"></div></div><div class="rig-stats"><div><span>HULL</span><strong>100</strong></div><div><span>SPEED</span><strong>6.4 M/S</strong></div><div><span>DASH</span><strong>2.4 S</strong></div></div><div class="decision"><div><span class="eyebrow">TACTICAL EDGE</span><h3>Aim. Dash. Breach.</h3><p>Every shot is yours. Line up behind cover, dash through telegraphs, EMP when they crowd you.</p></div><div class="decision-values"><div><strong>01</strong><span>MANUAL AIM · YOUR SHOTS</span></div><div><strong>02</strong><span>EMP PULSE · STUN THE CLUSTER</span></div></div></div></div></section>`;
 }
 export function active(run: RunState, save: SaveDocument): string {
   const op = operationById[run.operationId];
@@ -91,30 +91,21 @@ export function active(run: RunState, save: SaveDocument): string {
   const wide =
     typeof window !== "undefined" &&
     window.matchMedia("(min-width: 1101px)").matches;
-  const devName = (slot: "A" | "B"): string => {
-    const id = slot === "A" ? run.loadout.deviceA : run.loadout.deviceB;
-    if (id) return itemById[id]?.name ?? "Empty slot";
-    if (run.trainingLoans) return slot === "A" ? "Sweep Drone" : "Beacon Lance";
-    return "Empty slot";
-  };
+  const tool = toolById[run.loadout.tool];
   const premiseDone = save.preferences.hintsDismissed.includes("tour:premise");
   const premiseCard = premiseDone
     ? ""
-    : `<div class="hint tour-card premise-card" id="premise-card" data-tour="premise"><span class="hint-index">01</span><div><strong>Bring the city back online</strong><span class="tour-lines">The grid is dead. You\u2019re Wren \u2014 hook live cells, tow them to the gates, extract the haul. Five districts bring the city back online.</span></div><button class="button primary small" data-action="dismiss-tour">Got it</button></div>`;
+    : `<div class="hint tour-card premise-card" id="premise-card" data-tour="premise"><span class="hint-index">01</span><div><strong>Breach the district</strong><span class="tour-lines">Aim with the mouse, hold left click to fire. Disable every machine, then hold E at the gate to extract.</span></div><button class="button primary small" data-action="dismiss-tour">Got it</button></div>`;
   const tourDone =
     save.preferences.hintsDismissed.includes("tour:hud") || !premiseDone;
   const tourCard = `<div class="hint tour-card" id="tour-card" data-tour="hud" ${
     tourDone ? "hidden" : ""
-  }><span class="hint-index">01</span><div><strong>Know your HUD</strong><span class="tour-lines">Objective — what to do now<br>Hull — your health<br>Cargo and power — cells carried, tools running<br>Buttons — Dash, Hook, Drop. Tools fire on their own.${
-    wide ? "<br>Side panel — live numbers and routes" : ""
+  }><span class="hint-index">01</span><div><strong>Know your HUD</strong><span class="tour-lines\">Objective — hostiles left and gate status<br>Hull — your health<br>Scrap — salvaged this run<br>Buttons — Dash, Gadget, Extract. You fire with the mouse.${
+    wide ? "<br>Side panel — live weapon and tactic numbers" : ""
   }</span></div><button class="button primary small" data-action="dismiss-tour">Got it</button></div>`;
-  return `<section class="game-layout"><div class="mission-strip"><div><span class="eyebrow">OPERATION ${op.id.slice(-2)} / ${esc(districtById[op.district].name.toUpperCase())}</span><h2>${esc(op.name)}</h2></div><div class="mission-strip-right"><span class="live-dot"></span><span>RUNNING</span>${button("pause", "Pause <kbd>P</kbd>", "button small")}</div></div><div class="arena-layout"><div class="arena-wrap"><canvas id="arena-canvas" tabindex="0" aria-label="Playable top-down engineering arena. WASD to move, E to hook or extract, Q to drop, Space to dash."></canvas><div id="stick" class="stick" hidden><div id="stick-knob" class="stick-knob"></div></div><div class="hud-top"><div class="objective-hud"><span class="eyebrow">OBJECTIVE</span><strong id="objective-text">${esc(
+  return `<section class="game-layout"><div class="mission-strip"><div><span class="eyebrow">OPERATION ${op.id.slice(-2)} / ${esc(districtById[op.district].name.toUpperCase())}</span><h2>${esc(op.name)}</h2></div><div class="mission-strip-right"><span class="live-dot"></span><span>RUNNING</span>${button("pause", "Pause <kbd>P</kbd>", "button small")}</div></div><div class="arena-layout"><div class="arena-wrap"><canvas id="arena-canvas" tabindex="0" aria-label="Playable top-down breach arena. WASD to move, mouse to aim, left click to fire, Q for EMP, E to extract."></canvas><div id="stick" class="stick" hidden><div id="stick-knob" class="stick-knob"></div></div><div class="hud-top"><div class="objective-hud"><span class="eyebrow">OBJECTIVE</span><strong id="objective-text">${esc(
     run.objective.text,
-  )}</strong><span id="objective-progress"></span></div><div class="status-hud"><div><span>HULL</span><strong id="hp-value">${run.rig.hp} / ${run.rig.maxHp}</strong></div><div><span>CARGO</span><strong id="cargo-value">0 / 2</strong></div><div><span>POWER</span><strong id="power-value">0 / 5</strong></div></div></div><div class="hud-bottom">${premiseCard}${tourCard}<div class="hint" id="hint"><span class="hint-index" id="hint-index">01</span><div><strong id="hint-title">Drive the rig</strong><span id="hint-text">WASD or arrows. The tool fires automatically.</span></div><button data-action="dismiss-hint" aria-label="Dismiss tutorial hint">×</button></div><div class="action-bar"><button id="dash-btn" class="action" data-action="dash"><strong>Dash</strong><small>SPACE</small></button><button id="hook-btn" class="action primary-action" data-action="interact"><span>+</span><strong>Hook</strong><small>E</small></button><button id="drop-btn" class="action" data-action="drop"><span>−</span><strong>Drop rear</strong><small>Q / HOLD</small></button></div></div></div><aside class="field-panel"><div class="panel-block"><span class="eyebrow">01 / POWER</span><h3>Power is a choice.</h3><p>Each cell gives 2 power. A needs 2. B needs 3.</p><div class="device-row"><span>A / ${esc(devName("A"))}</span><strong id="device-a">OFFLINE</strong></div><div class="device-row"><span>B / ${esc(devName("B"))}</span><strong id="device-b">OFFLINE</strong></div><div class="priority"><span>PRIORITY</span><strong>${
-    run.loadout.priority === "A-first" ? "A first" : "B first"
-  }</strong></div>${
-    run.trainingLoans ? `<p class="muted">Loan gear for this job only.</p>` : ""
-  }</div><div class="panel-block"><span class="eyebrow">02 / CARGO WEIGHT</span><div class="stat-line"><span>Speed</span><strong id="speed-value">6.40 m/s</strong></div><div class="stat-line"><span>Steering</span><strong id="turn-value">130 ms</strong></div><div class="stat-line"><span>Dash recharge</span><strong id="dash-value">2.40 s</strong></div><p class="muted">Every cell slows you 9% and widens your turns.</p></div><div class="panel-block route-key"><span class="eyebrow">03 / EXIT ROUTES</span><div><i class="route-line amber"></i><span>Service gap <small>short / tight</small></span></div><div><i class="route-line teal"></i><span>Wide bypass <small>long / safe</small></span></div><p class="muted">Optional cell pays +70 scrap if you extract it.</p></div>${
+  )}</strong><span id="objective-progress"></span></div><div class="status-hud"><div><span>HULL</span><strong id="hp-value">${run.rig.hp} / ${run.rig.maxHp}</strong></div><div><span>SCRAP</span><strong id="scrap-value">0</strong></div><div><span>HOSTILES</span><strong id="hostiles-value">${run.objective.total}</strong></div></div></div><div class="hud-bottom">${premiseCard}${tourCard}<div class="hint" id="hint"><span class="hint-index" id="hint-index">01</span><div><strong id="hint-title">Move and fire</strong><span id="hint-text">WASD to move, mouse to aim, hold left click to fire.</span></div><button data-action="dismiss-hint" aria-label="Dismiss tutorial hint">×</button></div><div class="action-bar"><button id="dash-btn" class="action" data-action="dash"><strong>Dash</strong><small>SPACE</small></button><button id="gadget-btn" class="action primary-action" data-action="gadget"><span>◉</span><strong>EMP Pulse</strong><small>Q</small></button><button id="interact-btn" class="action" data-action="interact"><strong>Interact</strong><small>E</small></button></div></div></div><aside class="field-panel"><div class="panel-block"><span class="eyebrow">01 / WEAPON</span><h3>${esc(tool.name)}</h3><p>${esc(tool.note)}</p><div class="stat-line"><span>Fire cycle</span><strong id="weapon-rate">${tool.interval.toFixed(2)} s</strong></div><p class="muted">Hold left click to fire. Aim assist lives in Settings.</p></div><div class="panel-block"><span class="eyebrow">02 / TACTICAL</span><div class="stat-line"><span>EMP Pulse</span><strong id="gadget-value">READY</strong></div><div class="stat-line"><span>Dash recharge</span><strong id="dash-value">2.40 s</strong></div><p class="muted">Q or F fires the EMP — 12 damage and a stun inside 4.5 m.</p></div><div class="panel-block"><span class="eyebrow">03 / MISSION</span><div class="stat-line"><span>Hostiles down</span><strong id="kills-value">0 / ${run.objective.total}</strong></div><div class="stat-line"><span>Field scrap</span><strong id="field-scrap-value">0</strong></div><div class="stat-line"><span>Extraction</span><strong id="extract-value">LOCKED</strong></div><p class="muted">Machines drop scrap and parts where they fall.</p></div>${
     eng
       ? `<div class="panel-block engineering"><span class="eyebrow">ENGINEERING VIEW</span><p>Circles are collision bodies, not production sprites. Native warning geometry remains visible with effects off.</p></div>`
       : ""
@@ -128,54 +119,43 @@ export function results(
 ): string {
   const op = operationById[receipt.operationId],
     next = nextOperation(receipt.operationId),
-    names = receipt.unlocks.map((id) =>
-      id === "sweep-drone"
-        ? "Sweep Drone"
-        : (operationById[id as keyof typeof operationById]?.name ??
-          districtById[id as keyof typeof districtById]?.name ??
-          id),
+    names = receipt.unlocks.map(
+      (id) =>
+        operationById[id]?.name ?? districtById[id as keyof typeof districtById]?.name ?? id,
     ),
-    nextLabel =
-      receipt.operationId === "LL05"
-        ? "Continue to Canal Works"
-        : `Continue to ${next?.name ?? ""}`;
+    nextLabel = next ? `Continue to ${next.name}` : "Return home";
+  const kills = receipt.cargo.length;
   return `<section class="results">${coach(save, "results", "Your haul is saved.", [
-    ["Haul", "scrap and parts are saved now"],
+    ["Haul", "scrap and parts are banked now"],
     ["Unlocks", "new gear is yours right away"],
-    ["Next", "continue straight into the next job"],
+    ["Next", "continue straight into the next breach"],
   ])}<div class="result-heading"><span class="eyebrow"><i></i> EXTRACTION PAID</span><h1>${
-    receipt.operationId === "LL01" ? "The yard has a pulse." : "A little more light."
+    receipt.operationId === "LB01" ? "The yard has a pulse." : "A little more light."
   }</h1><p>${esc(op.name)} / ${esc(
     districtById[op.district].name,
-  )} <b>·</b> ${receipt.firstClear ? "FIRST CLEAR" : "REPLAY"}</p></div><div class="result-grid"><article class="receipt"><div class="card-title"><span>01 / BANKED HAUL</span><span class="tag">SAVED</span></div><div class="receipt-total"><strong>+${receipt.baseScrap + receipt.optionalScrap}</strong><span>SCRAP</span></div><div class="receipt-row"><span>Operation payout</span><strong>+${receipt.baseScrap}</strong></div><div class="receipt-row"><span>Optional cargo delivered</span><strong>${
+  )} <b>·</b> ${receipt.firstClear ? "FIRST CLEAR" : "REPLAY"}</p></div><div class="result-grid"><article class="receipt"><div class="card-title"><span>01 / BANKED HAUL</span><span class="tag">SAVED</span></div><div class="receipt-total"><strong>+${receipt.baseScrap + receipt.optionalScrap}</strong><span>SCRAP</span></div><div class="receipt-row"><span>Operation payout</span><strong>+${receipt.baseScrap}</strong></div><div class="receipt-row"><span>Field scrap recovered</span><strong>${
     receipt.optionalScrap ? `+${receipt.optionalScrap}` : "—"
   }</strong></div><div class="receipt-row"><span>${componentNames[receipt.component]}</span><strong>+${receipt.componentCount}</strong></div><div class="receipt-row"><span>District Trust</span><strong>${
     receipt.trust ? `+${receipt.trust}` : "—"
-  }</strong></div><div class="receipt-wallet"><span>WALLET</span><strong>${save.wallet.scrap} scrap</strong></div></article><article class="receipt"><div class="card-title"><span>02 / FIELD REPORT</span><span>${receipt.cargo.length} CARGO</span></div><div class="report-line"><span>Retained</span><strong>${
-    receipt.cargo.length
-      ? receipt.cargo.map((x) => x.slice(-3)).join(" + ")
-      : "No cargo"
-  }</strong></div><div class="report-line"><span>Active time</span><strong>${Math.floor(
+  }</strong></div><div class="receipt-wallet"><span>WALLET</span><strong>${save.wallet.scrap} scrap</strong></div></article><article class="receipt"><div class="card-title"><span>02 / FIELD REPORT</span><span>${kills} DISABLED</span></div><div class="report-line"><span>Hostiles disabled</span><strong>${kills}</strong></div><div class="report-line"><span>Active time</span><strong>${Math.floor(
     receipt.activeSeconds / 60,
-  )}:${String(Math.floor(receipt.activeSeconds % 60)).padStart(2, "0")}</strong></div><div class="report-line"><span>Field score</span><strong>${receipt.score}</strong></div><div class="report-line"><span>Damage taken</span><strong>${receipt.damageTaken}</strong></div><div class="report-line"><span>Perfect optional delivery</span><strong>${
+  )}:${String(Math.floor(receipt.activeSeconds % 60)).padStart(2, "0")}</strong></div><div class="report-line"><span>Field score</span><strong>${receipt.score}</strong></div><div class="report-line"><span>Damage taken</span><strong>${receipt.damageTaken}</strong></div><div class="report-line"><span>Flawless run</span><strong>${
     receipt.optionalPerfect ? "YES" : "—"
-  }</strong></div><div class="unlock-box"><span>NEW EQUIPMENT</span><strong>${
-    names.length ? names.join(", ") : "Wren + Riveter remain owned"
+  }</strong></div><div class="unlock-box"><span>STATUS</span><strong>${
+    names.length ? names.join(", ") : "Loadout unchanged"
   }</strong><small>${
-    receipt.operationId === "LL01"
-      ? "Sweep Drone unlocks with the next job. Training loans are not permanent."
-      : "Free unlocks are saved immediately."
+    names.length
+      ? "Unlocks are saved immediately."
+      : "Owned gear is saved immediately."
   }</small></div></article></div>${
     reward
-      ? `<div class="reward-card"><div><span class="eyebrow">WORKSHOP SALVAGE BONUS</span><strong>${
+      ? `<div class="reward-card"><div><span class="eyebrow">MISSION SALVAGE BONUS</span><strong>${
           reward.variant === "targeted" && reward.recipe
             ? `Enough for ${esc(itemById[reward.recipe]?.name ?? reward.recipe)}`
             : `+${reward.scrap} scrap and a ${componentNames[reward.component]}`
         }</strong></div><div class="reward-actions">${button(
           "continue",
-          receipt.operationId === "LL05"
-            ? "Continue to Canal Works"
-            : "Continue",
+          nextLabel,
           "button secondary",
         )}${
           adStatus === "unavailable"
@@ -187,85 +167,95 @@ export function results(
                 : button("reward", esc(reward.label), "button secondary")
         }</div></div>`
       : ""
-  }<div class="result-next"><div><span class="eyebrow">NEXT OPERATION</span><h3>${
-    next ? esc(next.name) : "Campaign complete"
-  }</h3><p>${next ? esc(next.objective) : "The network is restored."}</p></div><div class="result-actions">${button(
+  }<div class="result-next"><div><span class="eyebrow">${next ? "NEXT OPERATION" : "DISTRICT SECURED"}</span><h3>${
+    next ? esc(next.name) : "Foundry Yard is back on the grid."
+  }</h3><p>${next ? esc(next.objective) : "The first breach is complete. Replay any cleared operation from the map."}</p></div><div class="result-actions">${button(
     "workshop",
     `Workshop`,
     "button secondary",
   )}${
     reward
       ? ""
-      : next?.implemented || receipt.operationId === "LL05"
+      : next
         ? button("continue", `${nextLabel}`, "button primary")
-        : button("map", `District map`, "button primary")
+        : button("home", "Return home", "button primary")
   }</div></div></section>`;
 }
 export function failure(
   reason: string,
-  cargo: number,
+  salvage: number,
   save: SaveDocument,
+  canRevive: boolean,
 ): string {
   return `<section class="results failure">${coach(save, "failure", "Run ended.", [
     ["Gear", "owned gear survives"],
-    ["Cargo", "field cargo is lost"],
-    ["Next", "retry or return home"],
-  ])}<div class="result-heading"><span class="eyebrow danger">RIG OFFLINE / NO PAYOUT</span><h1>Power is lost. Progress isn’t.</h1><p>${esc(reason)}</p></div><article class="receipt"><div class="card-title"><span>FIELD REPORT</span><span>RUN ENDED</span></div><p>${
-    cargo >= 2
-      ? "The second battery slowed the turn. Try the wider gate or extract with one."
-      : "Keep moving, use Dash across a warning lane, and let the Riveter fire automatically."
-  }</p><p class="muted">Field cargo and unbanked components are lost. Kept chassis and unlocked gear survive.</p><div class="result-actions">${button(
-    "retry",
-    "Retry operation",
-    "button primary",
-  )}${button("home", "Return home", "button secondary")}</div></article></section>`;
+    ["Salvage", "field drops are lost"],
+    ["Next", "retry, repair or return home"],
+  ])}<div class="result-heading"><span class="eyebrow danger">RIG OFFLINE / NO PAYOUT</span><h1>The machines got the last shot.</h1><p>${esc(reason)}</p></div><article class="receipt"><div class="card-title"><span>FIELD REPORT</span><span>RUN ENDED</span></div><p>${
+    salvage > 0
+      ? `${salvage} scrap stayed on the floor. Next run: shoot from cover and dash across telegraphed lanes.`
+      : "Keep moving, dash across telegraphed lanes, and fire from cover — the EMP buys breathing room."
+  }</p><p class="muted">Field salvage and unbanked components are lost. Kept chassis and unlocked gear survive.</p><div class="result-actions">${
+    canRevive
+      ? button(
+          "revive",
+          "Field Repair · Watch Ad · Restore 50% HP",
+          "button primary",
+        )
+      : ""
+  }${button("retry", "Retry operation", "button primary")}${button(
+    "workshop",
+    "Armory",
+    "button secondary",
+  )}${button("home", "Return home", "text-button")}</div></article></section>`;
 }
 export function map(save: SaveDocument, selected: string): string {
   const district =
     districtById[selected as keyof typeof districtById] ?? districts[0];
-  const eng = engineeringFlavor();
+  const list = operations.filter((o) => o.district === district.id);
   return `<section class="map-screen">${coach(save, "map", "How the map works.", [
     ["Districts", "clear one to open the next"],
     ["Jobs", "tap an open job to play it"],
     ["Locked", "shows the job to clear first"],
     ["Rewards", "scrap and part on every card"],
-  ])}<div class="section-heading"><div><span class="eyebrow">CITY RECOVERY / 25 OPERATIONS</span><h1>Five districts.<br><span>One last light.</span></h1></div><p>Clear each district to open its Survival board and the next region. Trust is earned through play, never ads.</p></div><div class="district-tabs" role="tablist" aria-label="Districts">${districts
+  ])}<div class="section-heading"><div><span class="eyebrow">CITY BREACH / ${operations.length} OPERATIONS</span><h1>Five districts.<br><span>One last light.</span></h1></div><p>Clear each district to open the next. Trust is earned through play, never ads.</p></div><div class="district-tabs" role="tablist" aria-label="Districts">${districts
     .map(
       (d) =>
         `<button role="tab" aria-selected="${d.id === district.id}" data-action="district:${d.id}" class="${d.id === district.id ? "selected" : ""}"><span>0${d.index}</span>${d.name}<small>${save.districts[d.id]?.unlocked ? "OPEN" : "LOCKED"}</small></button>`,
     )
-    .join("")}</div><div class="operation-list">${operations
-    .filter((o) => o.district === district.id)
-    .map((o) => {
-      const index = operations.findIndex((x) => x.id === o.id),
-        prev = operations[index - 1],
-        unlocked = save.unlocks.includes(o.id),
-        cleared = save.firstClearKeys.includes(o.id);
-      const status = cleared
-        ? "CLEARED"
-        : unlocked
-          ? o.implemented
-            ? "PLAYABLE"
-            : eng
-              ? "LATER MILESTONE"
-              : "COMING SOON"
-          : prev
-            ? `Clear ${prev.name}`
-            : "Locked";
-      return `<article class="operation-card ${unlocked ? "available" : "locked"}"><div class="operation-number">${o.id.slice(-2)}</div><div><span class="eyebrow">OPERATION ${o.id.slice(-2)}${
-        o.finale ? " / DISTRICT FINALE" : ""
-      }</span><h3>${esc(o.name)}</h3><p>${esc(o.objective)}</p><small>${esc(
-        o.encounter,
-      )}</small></div><div class="operation-reward"><strong>${o.baseScrap} scrap</strong><span>1 ${componentNames[o.component]}</span><small>${status}</small>${
-        unlocked && o.implemented
-          ? button(`operation:${o.id}`, `Open`, "button small")
-          : ""
-      }</div></article>`;
-    })
-    .join("")}</div></section>`;
+    .join("")}</div><div class="operation-list">${
+      list.length
+        ? list
+            .map((o) => {
+              const index = operations.findIndex((x) => x.id === o.id),
+                prev = operations[index - 1],
+                unlocked = save.unlocks.includes(o.id),
+                cleared = save.firstClearKeys.includes(o.id);
+              const status = cleared
+                ? "CLEARED"
+                : unlocked
+                  ? "PLAYABLE"
+                  : prev
+                    ? `Clear ${prev.name}`
+                    : "Locked";
+              return `<article class="operation-card ${unlocked ? "available" : "locked"}"><div class="operation-number">${o.id.slice(-2)}</div><div><span class="eyebrow">OPERATION ${o.id.slice(-2)}${
+                o.finale ? " / DISTRICT FINALE" : ""
+              }</span><h3>${esc(o.name)}</h3><p>${esc(o.objective)}</p><small>${esc(
+                o.encounter,
+              )}</small></div><div class="operation-reward"><strong>${o.baseScrap} scrap</strong><span>1 ${componentNames[o.component]}</span><small>${status}</small>${
+                unlocked
+                  ? button(`operation:${o.id}`, `Open`, "button small")
+                  : ""
+              }</div></article>`;
+            })
+            .join("")
+        : `<div class="empty-district"><strong>Zone sealed.</strong><p>Clear the previous district to breach this zone.</p></div>`
+    }</div></section>`;
 }
 export function workshop(save: SaveDocument, returnLabel: string): string {
   const equipped = save.equipped;
+  const hiddenModules = new Set(["tether-guide", "compact-axle", "recycler"]);
+  const visibleModules = modules.filter((m) => !hiddenModules.has(m.id));
   const itemCard = (
     id: string,
     name: string,
@@ -279,9 +269,9 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
     const isEquipped =
       equipped.rig === id ||
       equipped.tool === id ||
-      equipped.deviceA === id ||
-      equipped.deviceB === id ||
       equipped.module === id;
+    const unlockKnown =
+      unlock === "Start" || operations.some((o) => o.id === unlock);
     const unlocked = save.unlocks.includes(id) || unlock === "Start";
     const status = isEquipped
       ? "EQUIPPED"
@@ -293,7 +283,7 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
             : "AVAILABLE"
           : "LOCKED";
     return `<article class="gear-card"><div class="gear-top"><span class="gear-symbol">${
-      kind === "rig" ? "R" : kind === "tool" ? "T" : kind === "device" ? "D" : "M"
+      kind === "rig" ? "R" : kind === "tool" ? "T" : "M"
     } / ${id.slice(0, 2).toUpperCase()}</span><span class="tag ${
       isEquipped ? "teal" : ""
     }">${status}</span></div><h3>${esc(name)}</h3><p>${esc(
@@ -301,7 +291,7 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
     )}</p><div class="gear-bottom"><span>${
       cost ? `${cost} scrap` : "FREE"
     } <small>${
-      unlock === "Start" ? "STARTER" : `UNLOCK ${unlock}`
+      unlock === "Start" ? "STARTER" : unlockKnown ? `UNLOCK ${unlock}` : "UNLOCKED BY PLAY"
     }</small></span>${
       owned
         ? button(
@@ -318,16 +308,20 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
               cost > save.wallet.scrap ? "disabled" : "",
             )
           : `<span class="locked-label">${
-              unlock === "Start" ? "Start" : "Clear " + unlock
+              unlock === "Start"
+                ? "Start"
+                : unlockKnown
+                  ? "Clear " + unlock
+                  : "Locked"
             }</span>`
     }</div></article>`;
   };
   return `<section class="workshop">${coach(save, "workshop", "How the workshop works.", [
     ["Scrap", "earned from runs, spent here"],
     ["Gear", "equip what you own"],
-    ["Power order", "which device gets power first"],
+    ["Weapons", "each fires on its own cadence"],
     ["Presets", "save three loadouts"],
-  ])}<div class="section-heading"><div><span class="eyebrow">WORKSHOP / FIELD EQUIPMENT</span><h1>Make the next<br><span>run easier.</span></h1></div><div class="wallet"><span>SCRAP</span><strong>${save.wallet.scrap}</strong><small>${(
+  ])}<div class="section-heading"><div><span class="eyebrow">ARMORY / FIELD EQUIPMENT</span><h1>Kit out the<br><span>next breach.</span></h1></div><div class="wallet"><span>SCRAP</span><strong>${save.wallet.scrap}</strong><small>${(
     Object.entries(save.components)
       .filter(([, n]) => n > 0)
       .map(
@@ -335,15 +329,7 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
           `${n} ${componentNames[k as keyof typeof componentNames]}`,
       )
       .join(" · ") || "No components banked yet"
-  )}</small></div></div><div class="workshop-toolbar"><div><span class="eyebrow">POWER PRIORITY</span><div class="segmented">${button(
-    "priority:A-first",
-    "A first",
-    `button small ${equipped.priority === "A-first" ? "selected" : ""}`,
-  )}${button(
-    "priority:B-first",
-    "B first",
-    `button small ${equipped.priority === "B-first" ? "selected" : ""}`,
-  )}</div></div><div class="presets"><span class="eyebrow">LOADOUT PRESETS</span>${[0, 1, 2]
+  )}</small></div></div><div class="workshop-toolbar"><div class="presets"><span class="eyebrow">LOADOUT PRESETS</span>${[0, 1, 2]
     .map(
       (i) =>
         `<div>${button(`preset-load:${i}`, `0${i + 1}`, "button small")}${button(
@@ -356,29 +342,27 @@ export function workshop(save: SaveDocument, returnLabel: string): string {
       "back",
       `Back to ${returnLabel}`,
       "button secondary",
-    )}</div><div class="gear-section"><h2>Rigs <span>04</span></h2><div class="gear-grid">${rigs
+    )}</div><div class="gear-section"><h2>Rigs <span>${rigs.length}</span></h2><div class="gear-grid">${rigs
     .map((r) =>
       itemCard(
         r.id,
         r.name,
-        `${r.hp} HP · ${r.speed} m/s · ${r.capacity} cells. ${r.note}`,
+        `${r.hp} HP · ${r.speed} m/s. ${r.note}`,
         r.cost,
         r.unlock,
         "rig",
       ),
     )
-    .join("")}</div></div><div class="gear-section"><h2>Primary tools <span>06</span></h2><div class="gear-grid">${tools
+    .join("")}</div></div><div class="gear-section"><h2>Primary weapons <span>${tools.length}</span></h2><div class="gear-grid">${tools
     .map((t) => itemCard(t.id, t.name, t.note, t.cost, t.unlock, "tool"))
-    .join("")}</div></div><div class="gear-section"><h2>Powered devices <span>05</span></h2><div class="gear-grid">${devices
-    .map((d) => itemCard(d.id, d.name, d.note, d.cost, d.unlock, "device"))
-    .join("")}</div></div><div class="gear-section"><h2>Workshop modules <span>05</span></h2><div class="gear-grid">${modules
+    .join("")}</div></div><div class="gear-section"><h2>Workshop modules <span>${visibleModules.length}</span></h2><div class="gear-grid">${visibleModules
     .map((m) =>
       itemCard(m.id, m.name, `${m.note} ${m.tradeoff}`, m.cost, m.unlock, "module"),
     )
-    .join("")}</div></div><p class="engineering-note">Loan gear on the first job is free for that job only. B-first: two cells power B, one cell powers A.</p></section>`;
+    .join("")}</div></div><p class="engineering-note">All gear is earnable through play. Loadout presets save three full kits.</p></section>`;
 }
 export function pause(): string {
-  return `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow">RUN PARKED</span><h2 id="modal-title">Take a breath.</h2><p>Time, cargo and warnings are frozen. Your checkpoint is kept.</p><div class="modal-actions">${button(
+  return `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow">RUN PARKED</span><h2 id="modal-title">Take a breath.</h2><p>Time and hostiles are frozen. Your checkpoint is kept.</p><div class="modal-actions">${button(
     "resume",
     "Resume",
     "button primary",
@@ -394,11 +378,17 @@ export function pause(): string {
 }
 export function settings(save: SaveDocument, persistence: string): string {
   const p = save.preferences;
+  const eng = engineeringFlavor();
   const row = (key: string, title: string, note: string, value: boolean) =>
     `<label class="setting-row"><span><strong>${title}</strong><small>${note}</small></span><input type="checkbox" data-setting="${key}" ${
       value ? "checked" : ""
     }><span class="toggle" aria-hidden="true"></span></label>`;
   return `<div class="modal-backdrop"><section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow">SETTINGS / ACCESS</span><h2 id="modal-title">Your field setup.</h2>${row(
+    "aimAssist",
+    "Aim assist",
+    "Soft target pull while you fire.",
+    p.aimAssist,
+  )}${row(
     "reducedMotion",
     "Reduced motion",
     "Instant state changes; system preference is also respected.",
@@ -408,40 +398,44 @@ export function settings(save: SaveDocument, persistence: string): string {
     "Reduced effects",
     "Keep warning geometry; suppress optional effects.",
     p.reducedEffects,
-  )}${row(
-    "musicMuted",
-    "Mute music",
-    "Approved Flow music is not loaded yet.",
-    p.musicMuted,
-  )}${row(
+  )}${row("musicMuted", "Mute music", "Saved with your profile.", p.musicMuted)}${row(
     "soundMuted",
     "Mute sound",
-    "Temporary silence in this engineering build.",
+    "Saved with your profile.",
     p.soundMuted,
-  )}${row("masterMuted", "Master mute", "Preserved across ads and host mute.", p.masterMuted)}${row(
+  )}${row(
+    "masterMuted",
+    "Master mute",
+    "Also respects the platform mute.",
+    p.masterMuted,
+  )}${row(
     "leftHanded",
     "Left-handed controls",
     "Mirror touch controls only.",
     p.leftHanded,
-  )}<div class="diagnostics"><strong>DIAGNOSTICS</strong><span>${esc(
-    flags.buildId,
-  )} · ${flags.flavor} · schema ${save.schemaVersion}</span><span>${esc(
-    persistence,
-  )}</span></div><div class="modal-actions">${button(
+  )}${
+    eng
+      ? `<div class="diagnostics"><strong>DIAGNOSTICS</strong><span>${esc(
+          flags.buildId,
+        )} · ${flags.flavor} · schema ${save.schemaVersion}</span><span>${esc(
+          persistence,
+        )}</span></div>`
+      : ""
+  }<div class="modal-actions">${button(
     "replay-hints",
     "Replay tutorials",
     "button secondary",
   )}${button("close-modal", "Done", "button primary")}</div></section></div>`;
 }
 export function help(): string {
-  return `<div class="modal-backdrop"><section class="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow">FIELD MANUAL / 01</span><h2 id="modal-title">Drive. Hook. Get out.</h2><div class="help-grid"><div><kbd>W A S D</kbd><strong>Drive</strong><p>Arrows work too. The primary tool fires automatically.</p></div><div><kbd>E</kbd><strong>Hook / Extract</strong><p>Hook within 2.2 m. Inside a ready gate, E starts a 3-second hold.</p></div><div><kbd>SPACE</kbd><strong>Dash</strong><p>0.19 s, 2.4 s base cooldown, +50% damage reduction.</p></div><div><kbd>Q</kbd><strong>Drop rear cargo</strong><p>Touch: hold Drop for 180 ms. Cargo stays where it was released.</p></div></div><p>One cell powers A. Two cells can power B when B-first is selected. A battery costs 9% speed and 10% turn response; the wide bypass is not decoration.</p><div class="modal-actions">${button(
+  return `<div class="modal-backdrop"><section class="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow">FIELD MANUAL / 01</span><h2 id="modal-title">Breach. Fire. Get out.</h2><div class="help-grid"><div><kbd>W A S D</kbd><strong>Move</strong><p>Arrows work too. Strafe around cover.</p></div><div><kbd>MOUSE</kbd><strong>Aim &amp; fire</strong><p>Point to aim, hold left click to shoot. Aim assist is in Settings.</p></div><div><kbd>Q / F</kbd><strong>EMP Pulse</strong><p>12 damage and a stun inside 4.5 m. 8 second cooldown.</p></div><div><kbd>E</kbd><strong>Extract</strong><p>Inside a ready gate, E starts a 3-second hold.</p></div><div><kbd>SPACE</kbd><strong>Dash</strong><p>0.19 s, 2.4 s base cooldown, +50% damage reduction.</p></div></div><p>Cover blocks rivet lines — flank through the breach lanes. Machines drop scrap and parts where they fall; walk over them to bank.</p><div class="modal-actions">${button(
     "close-modal",
     "Got it",
     "button primary",
   )}</div></section></div>`;
 }
 export function confirmAbandon(): string {
-  return `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow danger">CONFIRM ABANDON</span><h2 id="modal-title">Leave the haul behind?</h2><p>The run will be marked ended. Field cargo and unbanked components are lost. Owned gear remains.</p><div class="modal-actions">${button(
+  return `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><span class="eyebrow danger">CONFIRM ABANDON</span><h2 id="modal-title">Leave the salvage behind?</h2><p>The run will be marked ended. Field salvage and unbanked components are lost. Owned gear remains.</p><div class="modal-actions">${button(
     "confirm-abandon",
     "Abandon run",
     "button danger-button",

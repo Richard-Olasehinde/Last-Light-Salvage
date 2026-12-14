@@ -5,5 +5,5 @@ if (manifest.assets.some((a) => a.releaseStatus !== "approved"))
   throw new Error("Unapproved asset in release manifest");
 await copyFile("asset-manifest.json", "dist/asset-manifest.json");
 console.log(
-  `Manifest copied: ${manifest.assets.length} approved assets (Flow pending).`,
+  `Manifest copied: ${manifest.assets.length} approved assets (production in progress).`,
 );

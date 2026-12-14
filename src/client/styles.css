@@ -31,6 +31,8 @@ body,
   background: var(--bg);
 }
 body {
+  user-select: none;
+  -webkit-user-select: none;
   font-family:
     ui-sans-serif,
     system-ui,
@@ -1895,4 +1897,23 @@ kbd {
 .rig-stats strong {
   font: 700 15px ui-monospace, SFMono-Regular, Consolas, monospace;
   color: var(--teal);
+}
+
+/* Sealed district (no dead-end cards — an honest locked state). */
+.empty-district {
+  padding: 42px 28px;
+  border: 1px solid #2a3a41;
+  background: rgba(16, 24, 30, 0.6);
+  text-align: center;
+}
+.empty-district strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  color: #dce8e8;
+  margin-bottom: 8px;
+}
+.empty-district p {
+  color: #8ba0a7;
+  font-size: 13px;
 }

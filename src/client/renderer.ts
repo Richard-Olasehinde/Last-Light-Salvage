@@ -1,10 +1,5 @@
-import { angleDelta, clamp, dist, lerpVec, type Vec } from "../sim/geometry";
-import {
-  REST_SLACK,
-  cargoCount,
-  inGate,
-  type RunState,
-} from "../sim/simulation";
+import { angleDelta, clamp, lerpVec, type Vec } from "../sim/geometry";
+import { inGate, type RunState } from "../sim/simulation";
 import { asset, loadWorldAssets } from "./assets";
 
 const colors = {
@@ -71,6 +66,7 @@ export class Renderer {
       return;
     }
     this.scale = Math.max(19, Math.min(31, this.width / 35, this.height / 19));
+    // Velocity look-ahead, capped at 12% of the viewport (docs/04 camera rule).
     let target = {
       x: r.rig.pos.x + r.rig.velocity.x * 0.22,
       y: r.rig.pos.y + r.rig.velocity.y * 0.22,
@@ -78,19 +74,6 @@ export class Renderer {
     const maxLead = (this.width * 0.12) / this.scale;
     target.x = clamp(target.x, r.rig.pos.x - maxLead, r.rig.pos.x + maxLead);
     target.y = clamp(target.y, r.rig.pos.y - maxLead, r.rig.pos.y + maxLead);
-    const tail = r.chain.at(-1);
-    if (tail) {
-      const b = r.batteries.find((x) => x.id === tail)!;
-      const delta = { x: b.pos.x - r.rig.pos.x, y: b.pos.y - r.rig.pos.y };
-      if (
-        Math.abs(delta.x) > (this.width / this.scale) * 0.32 ||
-        Math.abs(delta.y) > (this.height / this.scale) * 0.32
-      )
-        target = {
-          x: r.rig.pos.x + delta.x * 0.25,
-          y: r.rig.pos.y + delta.y * 0.25,
-        };
-    }
     target.x = clamp(
       target.x,
       this.width / this.scale / 2,
@@ -123,13 +106,15 @@ export class Renderer {
     this.grid(r);
     this.routes(r);
     this.walls(r);
-    this.sockets(r);
     this.gate(r);
     this.spawns(r);
-    this.tethers(r, alpha);
-    this.batteries(r, alpha);
+    this.pickups(r, alpha);
+    this.explosions(r);
+    this.casings(r, alpha);
     this.enemies(r, alpha);
     this.projectiles(r, alpha);
+    this.sparks(r);
+    this.aimLine(r, alpha);
     this.rig(r, alpha);
     c.restore();
   }
@@ -228,25 +213,6 @@ export class Renderer {
       c.restore();
     }
   }
-  private sockets(r: RunState): void {
-    for (const s of r.sockets) {
-      const c = this.ctx;
-      c.strokeStyle = s.batteryId ? colors.teal : colors.violet;
-      c.lineWidth = 0.08;
-      c.setLineDash(s.batteryId ? [] : [0.18, 0.12]);
-      c.beginPath();
-      c.arc(s.pos.x, s.pos.y, 1.35, 0, Math.PI * 2);
-      c.stroke();
-      c.setLineDash([]);
-      this.label(
-        s.label,
-        s.pos.x,
-        s.pos.y - 1.75,
-        s.batteryId ? colors.teal : colors.violet,
-        0.28,
-      );
-    }
-  }
   private gate(r: RunState): void {
     const c = this.ctx,
       g = r.arena.gate,
@@ -310,116 +276,91 @@ export class Renderer {
       );
     }
   }
-  private tethers(r: RunState, alpha: number): void {
+  private pickups(r: RunState, alpha: number): void {
     const c = this.ctx;
-    for (let i = 0; i < r.chain.length; i++) {
-      const b = r.batteries.find((x) => x.id === r.chain[i])!;
-      const parent =
-        i === 0 ? null : r.batteries.find((x) => x.id === r.chain[i - 1])!;
-      const parentPos = parent
-        ? lerpVec(parent.prev, parent.pos, alpha)
-        : lerpVec(r.rig.prev, r.rig.pos, alpha);
-      const parentAngle = parent
-        ? parent.prevAngle + angleDelta(parent.angle, parent.prevAngle) * alpha
-        : r.rig.prevAngle + angleDelta(r.rig.angle, r.rig.prevAngle) * alpha;
-      const prev = {
-        x: parentPos.x - Math.cos(parentAngle) * (parent ? 0.48 : 0.72),
-        y: parentPos.y - Math.sin(parentAngle) * (parent ? 0.48 : 0.72),
-      };
-      const pos = lerpVec(b.prev, b.pos, alpha);
-      const batteryAngle =
-        b.prevAngle + angleDelta(b.angle, b.prevAngle) * alpha;
-      const end = {
-        x: pos.x + Math.cos(batteryAngle) * 0.42,
-        y: pos.y + Math.sin(batteryAngle) * 0.42,
-      };
-      const d = dist(prev, end);
-      c.strokeStyle = b.warning
-        ? colors.danger
-        : d / REST_SLACK >= 0.85
-          ? colors.teal
-          : "#6b8587";
-      c.lineWidth = b.warning ? 0.11 : 0.065;
-      c.setLineDash(
-        b.warning ? [0.12, 0.1] : d / REST_SLACK < 0.85 ? [0.16, 0.14] : [],
-      );
+    for (const p of r.pools.pickups.items) {
+      if (!p.active) continue;
+      const bob = Math.sin(p.bob) * 0.08;
+      if (p.kind === "scrap") {
+        c.fillStyle = colors.amber;
+        c.strokeStyle = "#7a5a30";
+        c.lineWidth = 0.05;
+        c.save();
+        c.translate(p.pos.x, p.pos.y + bob);
+        c.rotate(p.bob * 0.4);
+        c.fillRect(-0.16, -0.16, 0.32, 0.32);
+        c.strokeRect(-0.16, -0.16, 0.32, 0.32);
+        c.restore();
+      } else {
+        const art = asset("cell");
+        const glow = c.createRadialGradient(
+          p.pos.x,
+          p.pos.y,
+          0.05,
+          p.pos.x,
+          p.pos.y,
+          0.8,
+        );
+        glow.addColorStop(0, "rgba(105,227,195,0.35)");
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(p.pos.x, p.pos.y, 0.8, 0, Math.PI * 2);
+        c.fill();
+        if (art) {
+          const wu = art.w * 0.6,
+            hu = (wu * art.im.naturalHeight) / art.im.naturalWidth;
+          c.drawImage(art.im, p.pos.x - wu / 2, p.pos.y + bob - hu / 2, wu, hu);
+        } else {
+          c.fillStyle = colors.teal;
+          c.fillRect(p.pos.x - 0.14, p.pos.y + bob - 0.2, 0.28, 0.4);
+        }
+      }
+    }
+    void alpha;
+  }
+  private explosions(r: RunState): void {
+    const c = this.ctx;
+    for (const x of r.pools.explosions.items) {
+      if (!x.active) continue;
+      const t = 1 - x.life / x.maxLife;
+      c.strokeStyle =
+        x.tone === 1
+          ? `rgba(184,161,243,${(1 - t).toFixed(3)})`
+          : `rgba(239,184,109,${(1 - t).toFixed(3)})`;
+      c.lineWidth = x.tone === 1 ? 0.16 : 0.1;
       c.beginPath();
-      c.moveTo(prev.x, prev.y);
-      c.lineTo(end.x, end.y);
+      c.arc(x.pos.x, x.pos.y, x.radius * (0.35 + 0.65 * t), 0, Math.PI * 2);
       c.stroke();
-      c.setLineDash([]);
     }
   }
-  private batteries(r: RunState, alpha: number): void {
-    for (const b of r.batteries) {
-      if (b.state === "installed") continue;
-      const p = lerpVec(b.prev, b.pos, alpha),
-        c = this.ctx,
-        active = b.state === "attached",
-        color = active
-          ? colors.teal
-          : b.available
-            ? b.optional
-              ? colors.amber
-              : colors.teal
-            : "#52656d";
-      const art = asset(b.optional ? "cellSpare" : "cell");
-      if (art) {
-        if (active || b.available) {
-          const glow = c.createRadialGradient(p.x, p.y, 0.08, p.x, p.y, 1.15);
-          glow.addColorStop(
-            0,
-            b.optional
-              ? "rgba(239,184,109,0.30)"
-              : "rgba(105,227,195,0.34)",
-          );
-          glow.addColorStop(1, "rgba(0,0,0,0)");
-          c.fillStyle = glow;
-          c.beginPath();
-          c.arc(p.x, p.y, 1.15, 0, Math.PI * 2);
-          c.fill();
-        }
-        const batteryAngle =
-          b.prevAngle + angleDelta(b.angle, b.prevAngle) * alpha;
-        const wu = art.w,
-          hu = (wu * art.im.naturalHeight) / art.im.naturalWidth;
-        c.save();
-        c.translate(p.x, p.y);
-        c.rotate(batteryAngle + Math.PI / 2);
-        c.drawImage(art.im, -wu / 2, -hu / 2, wu, hu);
-        c.restore();
-        if (!b.available && !active) {
-          c.fillStyle = "rgba(11,18,24,0.45)";
-          c.beginPath();
-          c.arc(p.x, p.y, 0.75, 0, Math.PI * 2);
-          c.fill();
-        }
-      } else {
-        c.fillStyle = active ? "#16342f" : "#101a20";
-        c.strokeStyle = color;
-        c.lineWidth = 0.08;
-        c.beginPath();
-        c.arc(p.x, p.y, 0.46, 0, Math.PI * 2);
-        c.fill();
-        c.stroke();
-        c.lineWidth = 0.06;
-        c.beginPath();
-        c.moveTo(p.x - 0.18, p.y);
-        c.lineTo(p.x + 0.18, p.y);
-        c.moveTo(p.x, p.y - 0.18);
-        c.lineTo(p.x, p.y + 0.18);
-        c.stroke();
-      }
-      this.label(b.id.slice(-3), p.x, p.y - 1.0, color, 0.29);
-      this.label(
-        b.optional ? "SPARE · +70" : b.available ? "CELL · 2 POWER" : "LOCKED",
-        p.x,
-        p.y + 1.0,
-        color,
-        0.22,
+  private casings(r: RunState, alpha: number): void {
+    const c = this.ctx;
+    c.fillStyle = "#c9a05e";
+    for (const cas of r.pools.casings.items) {
+      if (!cas.active) continue;
+      const p = lerpVec(cas.prev, cas.pos, alpha);
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(cas.angle);
+      c.fillRect(-0.07, -0.025, 0.14, 0.05);
+      c.restore();
+    }
+  }
+  private sparks(r: RunState): void {
+    const c = this.ctx;
+    c.lineWidth = 0.055;
+    for (const s of r.pools.sparks.items) {
+      if (!s.active) continue;
+      const a = Math.max(0, s.life / s.maxLife);
+      c.strokeStyle = `rgba(239,184,109,${a.toFixed(3)})`;
+      c.beginPath();
+      c.moveTo(s.pos.x, s.pos.y);
+      c.lineTo(
+        s.pos.x - s.velocity.x * 0.03,
+        s.pos.y - s.velocity.y * 0.03,
       );
-      if (b.lockout > 0)
-        this.label("RELOCK", p.x, p.y + 1.35, colors.amber, 0.21);
+      c.stroke();
     }
   }
   private enemies(r: RunState, alpha: number): void {
@@ -448,15 +389,17 @@ export class Renderer {
         c.arc(p.x, p.y, 0.55, 0, Math.PI * 2);
         c.fill();
         c.stroke();
-        c.lineWidth = 0.06;
-        c.beginPath();
-        c.moveTo(p.x - 0.2, p.y);
-        c.lineTo(p.x + 0.2, p.y);
-        c.moveTo(p.x, p.y - 0.2);
-        c.lineTo(p.x, p.y + 0.2);
-        c.stroke();
       }
-      if (e.phase === "windup") {
+      if (e.phase === "stunned") {
+        c.strokeStyle = colors.violet;
+        c.setLineDash([0.1, 0.08]);
+        c.lineWidth = 0.08;
+        c.beginPath();
+        c.arc(p.x, p.y, 0.8, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+        this.label("STUNNED", p.x, p.y - 1.2, colors.violet, 0.24);
+      } else if (e.type === "sweeper" && e.phase === "windup") {
         c.strokeStyle = colors.amber;
         c.setLineDash([0.12, 0.1]);
         c.lineWidth = 0.08;
@@ -465,25 +408,67 @@ export class Renderer {
         c.stroke();
         c.setLineDash([]);
         this.label("SWIPE", p.x, p.y - 1.2, colors.amber, 0.25);
+      } else if (e.type === "riveter" && e.phase === "windup" && e.aimPoint) {
+        // Readable telegraph: the exact line the rivet will travel.
+        c.strokeStyle = colors.danger;
+        c.setLineDash([0.3, 0.22]);
+        c.lineWidth = 0.09;
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(e.aimPoint.x, e.aimPoint.y);
+        c.stroke();
+        c.setLineDash([]);
+        this.label(
+          "AIMING",
+          (p.x + e.aimPoint.x) / 2,
+          (p.y + e.aimPoint.y) / 2 - 0.4,
+          colors.danger,
+          0.26,
+        );
       }
       c.fillStyle = "#25353c";
       c.fillRect(p.x - 0.6, p.y - 0.85, 1.2, 0.1);
       c.fillStyle = colors.danger;
       c.fillRect(p.x - 0.6, p.y - 0.85, (1.2 * e.hp) / e.maxHp, 0.1);
-      this.label("SWEEPER", p.x, p.y + 1.05, colors.danger, 0.24);
+      this.label(
+        e.type === "sweeper" ? "SWEEPER" : "NAILER",
+        p.x,
+        p.y + 1.05,
+        colors.danger,
+        0.24,
+      );
     }
   }
   private projectiles(r: RunState, alpha: number): void {
     const c = this.ctx;
-    for (const p of r.projectiles) {
+    for (const p of r.pools.projectiles.items) {
+      if (!p.active) continue;
       const pos = lerpVec(p.prev, p.pos, alpha);
-      c.strokeStyle = p.owner === "primary" ? colors.amber : colors.teal;
-      c.lineWidth = 0.08;
+      c.strokeStyle = p.owner === "player" ? colors.amber : colors.danger;
+      c.lineWidth = p.owner === "player" ? 0.09 : 0.08;
       c.beginPath();
       c.moveTo(pos.x - p.velocity.x * 0.015, pos.y - p.velocity.y * 0.015);
       c.lineTo(pos.x, pos.y);
       c.stroke();
     }
+  }
+  private aimLine(r: RunState, alpha: number): void {
+    if (r.phase === "failed") return;
+    const c = this.ctx,
+      p = lerpVec(r.rig.prev, r.rig.pos, alpha),
+      angle =
+        r.rig.prevAngle + angleDelta(r.rig.angle, r.rig.prevAngle) * alpha;
+    c.save();
+    c.globalAlpha = 0.4;
+    c.strokeStyle = colors.teal;
+    c.lineWidth = 0.05;
+    c.setLineDash([0.2, 0.16]);
+    c.beginPath();
+    c.moveTo(p.x + Math.cos(angle) * 0.8, p.y + Math.sin(angle) * 0.8);
+    c.lineTo(p.x + Math.cos(angle) * 3.4, p.y + Math.sin(angle) * 3.4);
+    c.stroke();
+    c.setLineDash([]);
+    c.restore();
   }
   private rig(r: RunState, alpha: number): void {
     const p = lerpVec(r.rig.prev, r.rig.pos, alpha),
@@ -517,16 +502,6 @@ export class Renderer {
       c.moveTo(p.x, p.y);
       c.lineTo(p.x + Math.cos(angle) * 0.82, p.y + Math.sin(angle) * 0.82);
       c.stroke();
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(
-        p.x + Math.cos(angle) * 0.82,
-        p.y + Math.sin(angle) * 0.82,
-        0.1,
-        0,
-        Math.PI * 2,
-      );
-      c.fill();
     }
     if (r.rig.invulnerability > 0) {
       c.strokeStyle = colors.danger;
@@ -537,14 +512,6 @@ export class Renderer {
       c.setLineDash([]);
     }
     this.label("WREN", p.x, p.y - 1.05, color, 0.29);
-    if (cargoCount(r))
-      this.label(
-        `${cargoCount(r)} / ${r.loadout.rig === "atlas" ? 3 : 2} CARGO`,
-        p.x,
-        p.y + 1.05,
-        color,
-        0.23,
-      );
   }
   private label(
     text: string,

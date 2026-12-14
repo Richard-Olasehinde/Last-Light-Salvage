@@ -8,7 +8,7 @@ describe("fixed clock", () => {
     const results = [];
     for (const fps of [30, 60, 120, 144, 165]) {
       const clock = new FixedClock(),
-        run = createRun("LL01", defaultLoadout(), 73129, "clock");
+        run = createRun("LB01", defaultLoadout(), 73129, "clock");
       let ticks = 0;
       for (let i = 0; i < fps * 3; i++) {
         const out = clock.advance(1 / fps, () => {
