@@ -275,7 +275,7 @@ button:active:not(:disabled) {
   max-width: 72%;
   height: 24px;
   margin-top: 12px;
-  background: url(../../assets/ui/sep-teal) no-repeat center / contain;
+  background: url(../../assets/ui/sep-teal.png) no-repeat center / contain;
 }
 .home h1 span {
   text-shadow: 0 0 26px rgba(105, 227, 195, 0.35);
@@ -531,7 +531,7 @@ kbd {
   grid-template-columns: 1fr auto;
   gap: 20px;
   padding: 34px 0 0;
-  background: url(../../assets/ui/sep-teal) no-repeat top left / 100% 24px;
+  background: url(../../assets/ui/sep-teal.png) no-repeat top left / 100% 24px;
 }
 .decision h3 {
   font-size: 20px;

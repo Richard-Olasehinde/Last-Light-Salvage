@@ -1,3 +1,7 @@
+# Status after the Breach pivot
+
+> **Implemented for LB01–LB15** in `src/platform/ads.ts`, `src/client/game.ts` and `tests/unit/ads.test.ts` (flavour `crazygames-basic` = zero ad requests and zero ad CTAs; `crazygames-full` = baseline rewarded only when `VITE_ADS_ENABLED=true`, with targeted and midgame default-off). LL-era IDs and amounts below are historical — current per-operation values come from `src/content/operations.ts`. Evidence status: mocked-callback unit tests pass; actual CrazyGames QA callbacks, consent, blocker/no-fill, portal previews and owner approval remain pending.
+
 # Advertising policy implemented in milestone 01
 
 ## Build gates

@@ -400,3 +400,27 @@ test("settings keeps Escape unbound for the browser and restores focus on Done",
   await expect(dialog).toBeHidden();
   await expect(settings).toBeFocused();
 });
+
+test("host viewport sizes fit the stage and HUD", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#arena-canvas")).toBeVisible();
+  for (const [w, h] of [
+    [821, 462],
+    [907, 510],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    await expect(page.locator("#arena-canvas")).toBeVisible();
+    await expect(page.locator("#dash-btn")).toBeVisible();
+    await expect(page.locator("#gadget-btn")).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, `${w}x${h} horizontal overflow`).toBeLessThanOrEqual(1);
+    const box = (await page.locator("#arena-canvas").boundingBox())!;
+    expect(box.width, `${w}x${h} canvas width`).toBeLessThanOrEqual(w);
+    expect(box.height, `${w}x${h} canvas height`).toBeGreaterThan(120);
+    expect(box.x, `${w}x${h} canvas left edge`).toBeGreaterThanOrEqual(-1);
+  }
+});

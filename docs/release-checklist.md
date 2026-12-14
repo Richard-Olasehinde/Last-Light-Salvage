@@ -1,3 +1,7 @@
+# Status after the Breach pivot
+
+> **This checklist tracks milestone 01 of the original towing design (LL01–LL02).** The shipped release candidate is **Last Light: Breach** (docs/04–06): 15 operations LB01–LB15, District Survival, armory gadgets, Flow Batch 1+2 art wired, synthesized audio, four build flavours with Basic ad-free. The engineering items below remain directionally valid; campaign/asset/LL-specific rows describe work that the pivot replaced. Still genuinely pending for submission: CrazyGames portal + physical-device QA, real ad callbacks in portal QA, release media (three covers + two silent 15–20 s previews), a 45-minute device soak, and owner approval before any upload.
+
 # Release checklist — status at milestone 01
 
 This is a tracking checklist, not a release claim. The authoritative full checklist is `03 - Implementation QA and Launch.md`.

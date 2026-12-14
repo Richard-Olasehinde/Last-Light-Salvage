@@ -38,7 +38,7 @@ try {
   const response = await fetch(base);
   if (!response.ok) throw new Error(`Package root: ${response.status}`);
   const html = await response.text();
-  if (!html.includes("Last Light Salvage"))
+  if (!html.includes("Last Light: Breach"))
     throw new Error("Package root is not the game");
   const resources = [...html.matchAll(/(?:src|href)="([^" ]+)"/g)]
     .map((m) => m[1])
@@ -54,7 +54,7 @@ try {
       throw new Error(`Package resource failed: ${path}`);
   }
   const manifest = await fetch(`${base}/asset-manifest.json`);
-  if (!manifest.ok || (await manifest.json()).title !== "Last Light Salvage")
+  if (!manifest.ok || (await manifest.json()).title !== "Last Light: Breach")
     throw new Error("Asset manifest failed");
   console.log(
     `Extracted-root HTTP smoke: index, ${resources.length} bundled resources and manifest OK.`,
