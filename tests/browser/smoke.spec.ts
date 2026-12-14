@@ -86,9 +86,9 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     strafe = 0,
     lastSig = "",
     stable = 0,
-    stuckX = NaN,
-    stuckY = NaN,
-    stuckN = 0;
+    farN = 0,
+    bestDist = Infinity,
+    escapes = 0;
   for (let i = 0; i < 900; i++) {
     if (!(await page.locator("#arena-canvas").count())) {
       const retry = page.getByRole("button", { name: "Retry operation" });
@@ -124,26 +124,32 @@ async function combatUntil(page: Page, kills: number): Promise<void> {
     const dx = Number(ex) - px,
       dy = Number(ey) - py,
       dist = Math.hypot(dx, dy);
-    // Wall-pin escape: if our position stops changing while trying to
-    // close distance, slide diagonally along the obstacle toward the
-    // target's axis until the rig finds a lane.
-    if (Math.abs(px - stuckX) < 0.02 && Math.abs(py - stuckY) < 0.02) {
-      if (++stuckN > 12) {
-        // Pinned on geometry: take the authored wide flank north of the
-        // partitions, then resume the fight from open ground.
+    // Wall-pin escape: while out of range the gap must keep shrinking.
+    // If it stops improving, the rig is hung on geometry (it drifts along
+    // walls, so exact position equality never holds) — take the authored
+    // wide flank north of the partitions and resume from open ground.
+    if (dist > 5.2) {
+      if (dist < bestDist - 0.4) {
+        bestDist = dist;
+        farN = 0;
+      } else if (++farN > 120) {
+        if (++escapes > 6)
+          throw new Error(
+            `wall-pin escape failed i=${i} dist=${dist.toFixed(2)} rig=(${px.toFixed(2)},${py.toFixed(2)}) enemy=(${Number(ex).toFixed(2)},${Number(ey).toFixed(2)})`,
+          );
+        farN = 0;
+        bestDist = Infinity;
+        lastSig = "";
+        stable = 0;
         await driveRoute(page, [
           [18, 2.5],
           [29, 2.5],
         ]);
-        stuckN = 0;
-        lastSig = "";
-        stable = 0;
         continue;
       }
     } else {
-      stuckN = 0;
-      stuckX = px;
-      stuckY = py;
+      farN = 0;
+      bestDist = dist;
     }
     if (dist > 5.2 || dist < 3.0) {
       // Short directional taps so a retreating target can never stall us.

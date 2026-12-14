@@ -217,11 +217,16 @@ export class Renderer {
             hu = (wu * cs.im.naturalHeight) / cs.im.naturalWidth;
           const cx = w.x + w.w / 2,
             cy = w.y + w.h / 2;
-          c.fillStyle = "rgba(0,0,0,0.4)";
+          c.fillStyle = "rgba(0,0,0,0.55)";
           c.beginPath();
-          c.ellipse(cx + 0.09, cy + 0.13, wu * 0.4, hu * 0.36, 0, 0, Math.PI * 2);
+          c.ellipse(cx + 0.13, cy + 0.17, wu * 0.48, hu * 0.42, 0, 0, Math.PI * 2);
           c.fill();
           c.drawImage(cs.im, cx - wu / 2, cy - hu / 2, wu, hu);
+          c.strokeStyle = "rgba(8,11,13,0.92)";
+          c.lineWidth = 0.09;
+          c.strokeRect(cx - wu / 2, cy - hu / 2, wu, hu);
+          c.fillStyle = "rgba(255,255,255,0.15)";
+          c.fillRect(cx - wu / 2, cy - hu / 2, wu, 0.08);
           continue;
         }
       }
@@ -233,20 +238,26 @@ export class Renderer {
         c.fillStyle = this.wallPattern;
         c.fillRect(w.x, w.y, w.w, w.h);
         // North-light bevel so every wall reads with physical depth.
-        c.fillStyle = "rgba(255,255,255,0.07)";
-        c.fillRect(w.x, w.y, w.w, 0.09);
-        c.fillStyle = "rgba(0,0,0,0.32)";
-        c.fillRect(w.x, w.y + w.h - 0.12, w.w, 0.12);
+        c.fillStyle = "rgba(255,255,255,0.16)";
+        c.fillRect(w.x, w.y, w.w, 0.1);
+        c.fillStyle = "rgba(0,0,0,0.38)";
+        c.fillRect(w.x, w.y + w.h - 0.13, w.w, 0.13);
         c.restore();
+        c.strokeStyle = "rgba(6,9,11,0.92)";
+        c.lineWidth = 0.1;
+        c.strokeRect(w.x, w.y, w.w, w.h);
         c.strokeStyle = colors.wallEdge;
-        c.lineWidth = 0.05;
+        c.lineWidth = 0.035;
         c.strokeRect(w.x, w.y, w.w, w.h);
         continue;
       }
       c.fillStyle = colors.wall;
       c.fillRect(w.x, w.y, w.w, w.h);
+      c.strokeStyle = "rgba(6,9,11,0.92)";
+      c.lineWidth = 0.1;
+      c.strokeRect(w.x, w.y, w.w, w.h);
       c.strokeStyle = colors.wallEdge;
-      c.lineWidth = 0.07;
+      c.lineWidth = 0.035;
       c.strokeRect(w.x, w.y, w.w, w.h);
       c.save();
       c.beginPath();
