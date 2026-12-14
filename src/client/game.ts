@@ -1025,6 +1025,15 @@ export class Game {
       canvas.dataset.phase = r.phase;
       canvas.dataset.kills = String(r.machinesDisabled);
       canvas.dataset.hp = String(Math.ceil(r.rig.hp));
+      if (this.renderer) {
+        const rs = this.renderer.screen(r.rig.pos);
+        canvas.dataset.rigSX = rs.x.toFixed(1);
+        canvas.dataset.rigSY = rs.y.toFixed(1);
+        const a0 = this.renderer.screen({ x: 0, y: 0 });
+        const a1 = this.renderer.screen({ x: r.arena.width, y: 0 });
+        canvas.dataset.arenaX0 = a0.x.toFixed(1);
+        canvas.dataset.arenaX1 = a1.x.toFixed(1);
+      }
       let target: (typeof r.enemies)[number] | undefined;
       let bestDist = Infinity;
       for (const e of r.enemies) {

@@ -46,6 +46,7 @@ export interface SDK {
     systemInfo?: { device?: { type?: string }; locale?: string };
   };
   data?: {
+    init?: () => Promise<void>;
     getItem?: (key: string) => Promise<string | null>;
     setItem?: (key: string, value: string) => Promise<void>;
   };
@@ -62,27 +63,23 @@ export class Platform {
     if (this.initialized) return;
     this.initialized = true;
     if (flags.flavor === "local" || flags.flavor === "qa") return;
-    const global = window as unknown as { CrazyGames?: { SDK?: SDK } };
-    if (!global.CrazyGames?.SDK) {
+    // Packaged CrazyGames builds ship the official SDK as a static
+    // <script> tag in index.html (see scripts/package-launch.mjs); here we
+    // only wait passively for it and never inject — keeps the bundle free
+    // of dynamic script creation and lets the SDK init before first paint.
+    const global = () =>
+      (window as unknown as { CrazyGames?: { SDK?: SDK } }).CrazyGames?.SDK;
+    if (!global()) {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 8000);
-        const script = document.createElement("script");
-        script.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
-        script.async = true;
-        script.onload = () => {
-          clearTimeout(timer);
-          resolve();
+        const started = Date.now();
+        const poll = (): void => {
+          if (global() || Date.now() - started > 8000) resolve();
+          else setTimeout(poll, 100);
         };
-        script.onerror = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-        document.head.append(script);
+        poll();
       });
     }
-    this.sdk = (
-      window as unknown as { CrazyGames?: { SDK?: SDK } }
-    ).CrazyGames?.SDK;
+    this.sdk = global();
     if (!this.sdk?.init) return;
     try {
       await Promise.race([
@@ -91,6 +88,16 @@ export class Platform {
           setTimeout(() => reject(new Error("SDK init timed out")), 8000),
         ),
       ]);
+      // CrazyGames Data API requires an explicit init before get/set — the
+      // PlatformStore save path depends on it (Phase: Data Module = Yes).
+      try {
+        await Promise.race([
+          this.sdk.data?.init?.() ?? Promise.resolve(),
+          new Promise<void>((_, reject) =>
+            setTimeout(() => reject(new Error("data init timed out")), 4000),
+          ),
+        ]);
+      } catch {}
       this.available = true;
       this.listener = this.sdk.game?.addSettingsListener?.((settings) =>
         this.onSettings?.(!!settings.muteAudio),

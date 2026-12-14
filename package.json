@@ -16,15 +16,20 @@
     "test:browser": "node scripts/browser-setup.mjs && playwright test",
     "package": "node scripts/package.mjs",
     "format": "prettier --write src tests scripts *.ts *.json",
-    "test:package": "node scripts/package-smoke.mjs"
+    "test:package": "node scripts/package-smoke.mjs",
+    "package:basic": "node scripts/package-launch.mjs basic",
+    "package:full": "node scripts/package-launch.mjs full",
+    "store:covers": "python3 scripts/store_covers.py",
+    "store:videos": "node scripts/store-videos.mjs"
   },
   "devDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@playwright/test": "1.56.1",
     "@sparticuz/chromium": "141.0.0",
     "@types/node": "22.13.4",
+    "prettier": "3.6.2",
     "typescript": "5.7.3",
     "vite": "6.4.6",
-    "vitest": "4.1.12",
-    "prettier": "3.6.2"
+    "vitest": "4.1.12"
   }
 }
